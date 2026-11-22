@@ -21,6 +21,7 @@ class CFileCollection
 	struct CEntry
 	{
 		int64 m_Timestamp;
+		long long m_Size;
 		char m_aFilename[IO_MAX_PATH_LENGTH];
 
 		inline bool operator<(const CEntry &Other) const { return m_Timestamp < Other.m_Timestamp; }
@@ -28,6 +29,7 @@ class CFileCollection
 
 	array<CEntry> m_aEntries;
 	int m_MaxEntries;
+	long long m_MaxTotalSize;
 	char m_aFileDesc[128];
 	int m_FileDescLength;
 	char m_aFileExt[32];
@@ -40,9 +42,9 @@ class CFileCollection
 	void BuildTimestring(int64 Timestamp, char *pTimestring);
 
 public:
-	void Init(IStorage *pStorage, const char *pPath, const char *pFileDesc, const char *pFileExt, int MaxEntries);
+	void Init(IStorage *pStorage, const char *pPath, const char *pFileDesc, const char *pFileExt, int MaxEntries, long long MaxTotalSize = 0);
 
-	static int FilelistCallback(const char *pFilename, int IsDir, int StorageType, void *pUser);
+	static int FilelistCallback(const CFsFileInfo *pFileInfo, int IsDir, int StorageType, void *pUser);
 };
 
 #endif

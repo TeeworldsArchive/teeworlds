@@ -1015,7 +1015,12 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 		Config()->m_ClAutoDemoRecord ^= 1;
 
 	if(Config()->m_ClAutoDemoRecord)
+	{
 		UI()->DoScrollbarOption(&Config()->m_ClAutoDemoMax, &Config()->m_ClAutoDemoMax, &ClientRight, Localize("Max"), 0, 1000, &CUI::ms_LogarithmicScrollbarScale, CUI::SCROLLBAR_OPTION_INFINITE);
+		Client.HSplitTop(Spacing, 0, &Client);
+		Client.HSplitTop(ButtonHeight, &Button, &Client);
+		UI()->DoScrollbarOption(&Config()->m_ClAutoDemoMaxSize, &Config()->m_ClAutoDemoMaxSize, &Button, Localize("Max size (MiB)"), 0, 100000, &CUI::ms_LogarithmicScrollbarScale, CUI::SCROLLBAR_OPTION_INFINITE);
+	}
 
 	Client.HSplitTop(Spacing, 0, &Client);
 	Client.HSplitTop(ButtonHeight, &ClientLeft, &Client);
@@ -2091,6 +2096,7 @@ void CMenus::ResetSettingsGeneral()
 	Config()->m_ClNameplatesTeamcolors = 1;
 	Config()->m_ClAutoDemoRecord = 0;
 	Config()->m_ClAutoDemoMax = 10;
+	Config()->m_ClAutoDemoMaxSize = 0;
 	Config()->m_ClAutoScreenshot = 0;
 	Config()->m_ClAutoScreenshotMax = 10;
 }

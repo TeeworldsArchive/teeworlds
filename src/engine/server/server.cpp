@@ -1681,11 +1681,11 @@ void CServer::DemoRecorder_HandleAutoStart()
 		str_format(aFilename, sizeof(aFilename), "demos/auto/server/%s_%s.demo", GetMapName(), aDate);
 		m_DemoRecorder.Start(aFilename, GameServer()->NetVersion(), m_aCurrentMap, m_CurrentMapSha256, m_CurrentMapCrc, "server");
 		GameServer()->OnDemoRecorderStart();
-		if(Config()->m_SvAutoDemoMax)
+		if(Config()->m_SvAutoDemoMax || Config()->m_SvAutoDemoMaxSize)
 		{
 			// clean up auto recorded demos
 			CFileCollection AutoDemos;
-			AutoDemos.Init(Storage(), "demos/auto/server", "", ".demo", Config()->m_SvAutoDemoMax);
+			AutoDemos.Init(Storage(), "demos/auto/server", "", ".demo", Config()->m_SvAutoDemoMax, (long long)Config()->m_SvAutoDemoMaxSize * 1024 * 1024);
 		}
 	}
 }

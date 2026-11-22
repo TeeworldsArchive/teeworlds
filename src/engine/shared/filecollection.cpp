@@ -131,10 +131,11 @@ void CFileCollection::BuildTimestring(int64 Timestamp, char *pTimestring)
 	pTimestring[0] = (Timestamp & 0xF) + '0';
 }
 
-void CFileCollection::Init(IStorage *pStorage, const char *pPath, const char *pFileDesc, const char *pFileExt, int MaxEntries)
+void CFileCollection::Init(IStorage *pStorage, const char *pPath, const char *pFileDesc, const char *pFileExt, int MaxEntries, long long MaxTotalSize)
 {
 	m_aEntries.clear();
-	m_MaxEntries = clamp(MaxEntries, 1, static_cast<int>(MAX_ENTRIES));
+	m_MaxEntries = MaxEntries <= 0 ? static_cast<int>(MAX_ENTRIES) : clamp(MaxEntries, 1, static_cast<int>(MAX_ENTRIES));
+	m_MaxTotalSize = maximum(0LL, MaxTotalSize);
 	str_copy(m_aFileDesc, pFileDesc, sizeof(m_aFileDesc));
 	m_FileDescLength = str_length(m_aFileDesc);
 	str_copy(m_aFileExt, pFileExt, sizeof(m_aFileExt));
@@ -142,14 +143,17 @@ void CFileCollection::Init(IStorage *pStorage, const char *pPath, const char *pF
 	str_copy(m_aPath, pPath, sizeof(m_aPath));
 	m_pStorage = pStorage;
 
-	m_pStorage->ListDirectory(IStorage::TYPE_SAVE, m_aPath, FilelistCallback, this);
+	m_pStorage->ListDirectoryFileInfo(IStorage::TYPE_SAVE, m_aPath, FilelistCallback, this);
 	if(!m_aEntries.size())
 		return;
 
 	sort(m_aEntries.all());
+	long long TotalSize = 0;
+	for(int i = 0; i < m_aEntries.size(); i++)
+		TotalSize += m_aEntries[i].m_Size;
 	for(int i = 0; i < m_aEntries.size(); i++)
 	{
-		if(m_aEntries.size() - i <= m_MaxEntries)
+		if(m_aEntries.size() - i <= m_MaxEntries && (m_MaxTotalSize <= 0 || TotalSize <= m_MaxTotalSize))
 			break;
 
 		char aBuf[IO_MAX_PATH_LENGTH];
@@ -164,22 +168,24 @@ void CFileCollection::Init(IStorage *pStorage, const char *pPath, const char *pF
 			str_format(aBuf, sizeof(aBuf), "%s/%s_%s%s", m_aPath, m_aFileDesc, aTimestring, m_aFileExt);
 		}
 		m_pStorage->RemoveFile(aBuf, IStorage::TYPE_SAVE);
+		TotalSize -= m_aEntries[i].m_Size;
 	}
 }
 
-int CFileCollection::FilelistCallback(const char *pFilename, int IsDir, [[maybe_unused]] int StorageType, void *pUser)
+int CFileCollection::FilelistCallback(const CFsFileInfo *pFileInfo, int IsDir, [[maybe_unused]] int StorageType, void *pUser)
 {
 	CFileCollection *pThis = static_cast<CFileCollection *>(pUser);
 
 	int64 Timestamp;
 	// check for valid file name format and extract the timestamp
-	if(IsDir || !pThis->IsFilenameValid(pFilename, &Timestamp))
+	if(IsDir || !pThis->IsFilenameValid(pFileInfo->m_pName, &Timestamp))
 		return 0;
 
 	// add the entry
 	CEntry &Entry = pThis->m_aEntries.emplace();
 	Entry.m_Timestamp = Timestamp;
-	str_copy(Entry.m_aFilename, pFilename, sizeof(Entry.m_aFilename));
+	Entry.m_Size = pFileInfo->m_Size;
+	str_copy(Entry.m_aFilename, pFileInfo->m_pName, sizeof(Entry.m_aFilename));
 
 	return 0;
 }

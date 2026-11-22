@@ -2707,11 +2707,11 @@ void CClient::DemoRecorder_HandleAutoStart()
 		char aFilename[IO_MAX_PATH_LENGTH];
 		str_format(aFilename, sizeof(aFilename), "auto/%s", m_aCurrentMap);
 		DemoRecorder_Start(aFilename, true);
-		if(Config()->m_ClAutoDemoMax)
+		if(Config()->m_ClAutoDemoMax || Config()->m_ClAutoDemoMaxSize)
 		{
 			// clean up auto recorded demos
 			CFileCollection AutoDemos;
-			AutoDemos.Init(Storage(), "demos/auto", "", ".demo", Config()->m_ClAutoDemoMax);
+			AutoDemos.Init(Storage(), "demos/auto", "", ".demo", Config()->m_ClAutoDemoMax, (long long)Config()->m_ClAutoDemoMaxSize * 1024 * 1024);
 		}
 	}
 }
