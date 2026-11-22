@@ -401,6 +401,8 @@ int CMenus::DemolistFetchCallback(const CFsFileInfo *pFileInfo, int IsDir, int S
 
 void CMenus::DemolistPopulate()
 {
+	m_DemolistFetching = false;
+	m_DemolistFetchIndex = 0;
 	m_lDemos.clear();
 	if(!str_comp(m_aCurrentDemoFolder, "demos"))
 		m_DemolistStorageType = IStorage::TYPE_ALL;
@@ -504,6 +506,25 @@ void CMenus::RenderDemoList(CUIRect MainView)
 		DemolistPopulate();
 		DemolistOnUpdate(true);
 		s_Inited = 1;
+	}
+
+	// load demo headers incrementally so a large library does not stall the menu
+	if(m_DemolistFetching)
+	{
+		int Processed = 0;
+		while(m_DemolistFetchIndex < m_lDemos.size() && Processed < 4)
+		{
+			CDemoItem &Item = m_lDemos[m_DemolistFetchIndex++];
+			if(!Item.m_IsDir && str_comp(Item.m_aFilename, "..") != 0)
+				FetchHeader(&Item);
+			Processed++;
+		}
+		if(m_DemolistFetchIndex >= m_lDemos.size())
+		{
+			m_DemolistFetching = false;
+			m_lDemos.sort_range_by(CDemoComparator(Config()->m_BrDemoSort, Config()->m_BrDemoSortOrder));
+			DemolistOnUpdate(false);
+		}
 	}
 
 	char aFooterLabel[128] = {0};
@@ -782,17 +803,17 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	BottomView.VSplitLeft(Spacing, 0, &BottomView);
 	BottomView.VSplitLeft(ButtonWidth, &Button, &BottomView);
 	static CButtonContainer s_FetchButton;
-	if(DoButton_Menu(&s_FetchButton, Localize("Fetch Info"), 0, &Button))
+	char aFetchLabel[64];
+	if(m_DemolistFetching && m_lDemos.size() > 0)
+		str_format(aFetchLabel, sizeof(aFetchLabel), "%s %d%%", Localize("Fetch Info"), m_DemolistFetchIndex * 100 / m_lDemos.size());
+	else
+		str_copy(aFetchLabel, Localize("Fetch Info"), sizeof(aFetchLabel));
+	if(DoButton_Menu(&s_FetchButton, aFetchLabel, 0, &Button) && !m_DemolistFetching)
 	{
 		if(m_DemolistSelectedIndex >= 0)
 			str_copy(m_aDemolistPreviousSelection, m_lDemos[m_DemolistSelectedIndex].m_aFilename, sizeof(m_aDemolistPreviousSelection));
-		for(sorted_array<CDemoItem>::range r = m_lDemos.all(); !r.empty(); r.pop_front())
-		{
-			if(str_comp(r.front().m_aFilename, ".."))
-				FetchHeader(&r.front());
-		}
-		m_lDemos.sort_range_by(CDemoComparator(
-			Config()->m_BrDemoSort, Config()->m_BrDemoSortOrder));
+		m_DemolistFetching = true;
+		m_DemolistFetchIndex = 0;
 	}
 
 	BottomView.VSplitLeft(Spacing, 0, &BottomView);

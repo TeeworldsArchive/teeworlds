@@ -101,6 +101,8 @@ CMenus::CMenus()
 	m_LastInput = time_get();
 
 	str_copy(m_aCurrentDemoFolder, "demos", sizeof(m_aCurrentDemoFolder));
+	m_DemolistFetching = false;
+	m_DemolistFetchIndex = 0;
 
 	m_ActiveListBox = ACTLB_NONE;
 
