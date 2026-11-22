@@ -2631,15 +2631,28 @@ void CGameClient::RenderDemoTimeline()
 		Fill.Draw(vec4(1.0f, 1.0f, 1.0f, 0.8f), 4.0f);
 	}
 
+	int HoveredMarker = -1;
 	for(int i = 0; i < pInfo->m_NumTimelineMarkers; i++)
 	{
 		const float MarkerPos = clamp((pInfo->m_aTimelineMarkers[i] - pInfo->m_FirstTick) / (float)Length, 0.0f, 1.0f);
+		const float MarkerX = Bar.x + Bar.w * MarkerPos;
+		const bool MarkerHovered = absolute(Mouse.x - MarkerX) <= 4.0f && Mouse.y >= Bar.y - 5.0f && Mouse.y <= Bar.y + Bar.h + 5.0f;
+		if(MarkerHovered)
+			HoveredMarker = i;
 		CUIRect Marker;
-		Marker.x = Bar.x + Bar.w * MarkerPos - 1.0f;
+		Marker.x = MarkerX - (MarkerHovered ? 2.0f : 1.0f);
 		Marker.y = Bar.y - 3.0f;
-		Marker.w = 2.0f;
+		Marker.w = MarkerHovered ? 4.0f : 2.0f;
 		Marker.h = Bar.h + 6.0f;
-		Marker.Draw(vec4(1.0f, 0.8f, 0.2f, 0.9f), 1.0f);
+		Marker.Draw(vec4(1.0f, 0.8f, 0.2f, MarkerHovered ? 1.0f : 0.9f), 1.0f);
+		if(MarkerHovered)
+		{
+			char aTime[16];
+			char aMarker[32];
+			FormatDemoTicks(aTime, sizeof(aTime), pInfo->m_aTimelineMarkers[i] - pInfo->m_FirstTick);
+			str_format(aMarker, sizeof(aMarker), Localize("Marker %d: %s"), i + 1, aTime);
+			UI()->DoTooltip(&pInfo->m_aTimelineMarkers[i], &Marker, aMarker);
+		}
 	}
 
 	CUIRect Knob;
@@ -2649,8 +2662,24 @@ void CGameClient::RenderDemoTimeline()
 	Knob.y = Bar.y + Bar.h / 2.0f - Knob.h / 2.0f;
 	Knob.Draw(vec4(1.0f, 1.0f, 1.0f, Hovered ? 1.0f : 0.85f), 6.0f);
 
+	if(Hovered && HoveredMarker < 0)
+	{
+		char aTime[16];
+		char aTooltip[32];
+		const int HoveredTick = pInfo->m_FirstTick + (int)(clamp((Mouse.x - Bar.x) / Bar.w, 0.0f, 1.0f) * Length);
+		FormatDemoTicks(aTime, sizeof(aTime), HoveredTick - pInfo->m_FirstTick);
+		str_format(aTooltip, sizeof(aTooltip), "%s", aTime);
+		static int s_TimelineTooltip;
+		UI()->DoTooltip(&s_TimelineTooltip, &Bar, aTooltip);
+	}
+
 	if(Hovered && UI()->MouseButton(0))
-		DemoPlayer()->SetPos(clamp((Mouse.x - Bar.x) / Bar.w, 0.0f, 1.0f));
+	{
+		if(HoveredMarker >= 0)
+			DemoPlayer()->SetPos(pInfo->m_aTimelineMarkers[HoveredMarker]);
+		else
+			DemoPlayer()->SetPos(clamp((Mouse.x - Bar.x) / Bar.w, 0.0f, 1.0f));
+	}
 }
 
 void CGameClient::ConMapCheck([[maybe_unused]] IConsole::IResult *pResult, void *pUserData)
