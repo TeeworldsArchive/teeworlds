@@ -2109,13 +2109,16 @@ void CMenus::RenderServerbrowserServerDetail(CUIRect View, const CServerInfo *pI
 	RenderDetailInfo(ServerDetails, pInfo, CUI::ms_DefaultTextColor, CUI::ms_DefaultTextOutlineColor);
 
 	static CButtonContainer s_CopyAddressButton;
-	if(DoButton_Menu(&s_CopyAddressButton, Localize("Copy address"), 0, &CopyButton))
+	static int64 s_CopiedTime = 0;
+	char aCopyText[512];
+	str_format(aCopyText, sizeof(aCopyText), "%s (%s)", pInfo->m_aAddress, pInfo->m_aName);
+	const bool JustCopied = s_CopiedTime != 0 && time_get() - s_CopiedTime < 2 * time_freq();
+	if(DoButton_Menu(&s_CopyAddressButton, JustCopied ? Localize("Copied!") : Localize("Copy address"), 0, &CopyButton))
 	{
-		char aBuf[512];
-		str_format(aBuf, sizeof(aBuf), "%s (%s)", pInfo->m_aAddress, pInfo->m_aName);
-		Input()->SetClipboardText(aBuf);
+		Input()->SetClipboardText(aCopyText);
+		s_CopiedTime = time_get();
 	}
-	UI()->DoTooltip(&s_CopyAddressButton, &CopyButton, Localize("Copy this server's address and name to the clipboard."));
+	UI()->DoTooltip(&s_CopyAddressButton, &CopyButton, aCopyText);
 
 	// server scoreboard
 	ServerScoreboard.HSplitTop(UI()->GetListHeaderHeight(), &ServerHeader, &ServerScoreboard);
