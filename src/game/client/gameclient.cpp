@@ -2676,7 +2676,10 @@ void CGameClient::RenderDemoTimeline()
 	if(Hovered && UI()->MouseButton(0))
 	{
 		if(HoveredMarker >= 0)
+		{
 			DemoPlayer()->SetPos(pInfo->m_aTimelineMarkers[HoveredMarker]);
+			DemoPlayer()->Pause();
+		}
 		else
 			DemoPlayer()->SetPos(clamp((Mouse.x - Bar.x) / Bar.w, 0.0f, 1.0f));
 	}
