@@ -417,6 +417,39 @@ void CMenus::DemolistOnUpdate(bool Reset)
 	m_DemolistSelectedIsDir = m_DemolistSelectedIndex < 0 ? false : m_lDemos[m_DemolistSelectedIndex].m_IsDir;
 }
 
+struct CDemoMapCheckData
+{
+	const char *m_pMapName;
+	bool m_Found;
+};
+
+static int DemoMapCheckCallback(const char *pFilename, int IsDir, [[maybe_unused]] int StorageType, void *pUser)
+{
+	CDemoMapCheckData *pData = static_cast<CDemoMapCheckData *>(pUser);
+	if(IsDir || !str_endswith(pFilename, ".map"))
+		return 0;
+	const int NameLength = str_length(pData->m_pMapName);
+	if(str_startswith(pFilename, pData->m_pMapName) && pFilename[NameLength] == '_')
+	{
+		pData->m_Found = true;
+		return 1;
+	}
+	return 0;
+}
+
+static bool DemoMapAvailable(const CDemoHeader &Info, IStorage *pStorage)
+{
+	char aMapFile[128];
+	char aFound[IO_MAX_PATH_LENGTH];
+	str_format(aMapFile, sizeof(aMapFile), "%s.map", Info.m_aMapName);
+	if(pStorage->FindFile(aMapFile, "maps", IStorage::TYPE_ALL, aFound, sizeof(aFound)))
+		return true;
+
+	CDemoMapCheckData Data = {Info.m_aMapName, false};
+	pStorage->ListDirectory(IStorage::TYPE_ALL, "downloadedmaps", DemoMapCheckCallback, &Data);
+	return Data.m_Found;
+}
+
 bool CMenus::FetchHeader(CDemoItem *pItem)
 {
 	if(!pItem->m_InfosLoaded)
@@ -424,6 +457,7 @@ bool CMenus::FetchHeader(CDemoItem *pItem)
 		char aBuffer[IO_MAX_PATH_LENGTH];
 		str_format(aBuffer, sizeof(aBuffer), "%s/%s", m_aCurrentDemoFolder, pItem->m_aFilename);
 		pItem->m_Valid = DemoPlayer()->GetDemoInfo(aBuffer, pItem->m_StorageType, &pItem->m_Info);
+		pItem->m_MapStatus = pItem->m_Valid && DemoMapAvailable(pItem->m_Info, Storage()) ? 1 : 0;
 		pItem->m_InfosLoaded = true;
 	}
 	return pItem->m_Valid;
@@ -857,7 +891,11 @@ float CMenus::RenderDemoDetails(CUIRect View)
 
 		View.HSplitTop(Spacing, 0, &View);
 		View.HSplitTop(ButtonHeight, &Button, &View);
-		DoInfoBox(&Button, Localize("Map"), m_lDemos[m_DemolistSelectedIndex].m_Info.m_aMapName);
+		const bool MapMissing = m_lDemos[m_DemolistSelectedIndex].m_MapStatus == 0;
+		if(MapMissing)
+			TextRender()->TextColor(1.0f, 0.35f, 0.35f, 1.0f);
+		DoInfoBox(&Button, MapMissing ? Localize("Map (missing)") : Localize("Map"), m_lDemos[m_DemolistSelectedIndex].m_Info.m_aMapName);
+		TextRender()->TextColor(1, 1, 1, 1);
 
 		View.HSplitTop(Spacing, 0, &View);
 		View.HSplitTop(ButtonHeight, &Button, &View);

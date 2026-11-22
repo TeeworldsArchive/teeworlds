@@ -315,9 +315,10 @@ private:
 
 		bool m_InfosLoaded;
 		bool m_Valid;
+		int m_MapStatus; // -1 unknown, 0 missing, 1 available
 		CDemoHeader m_Info;
 
-		CDemoItem() : m_Size(0), m_InfosLoaded(false), m_Valid(false) {}
+		CDemoItem() : m_Size(0), m_InfosLoaded(false), m_Valid(false), m_MapStatus(-1) {}
 
 		int GetMarkerCount() const
 		{
