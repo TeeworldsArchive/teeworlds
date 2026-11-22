@@ -498,7 +498,26 @@ void CMenus::RenderDemoList(CUIRect MainView)
 
 	// demo list header
 	static CListBox s_ListBox;
-	s_ListBox.DoHeader(&ListBox, Localize("Recorded"), UI()->GetListHeaderHeight());
+	int64 TotalSize = 0;
+	int NumDemos = 0;
+	for(sorted_array<CDemoItem>::range r = m_lDemos.all(); !r.empty(); r.pop_front())
+	{
+		if(!r.front().m_IsDir)
+		{
+			TotalSize += r.front().m_Size;
+			NumDemos++;
+		}
+	}
+	char aListHeader[128];
+	if(NumDemos > 0)
+	{
+		char aTotalSize[32];
+		FormatFileSize(aTotalSize, sizeof(aTotalSize), TotalSize);
+		str_format(aListHeader, sizeof(aListHeader), "%s (%d, %s)", Localize("Recorded"), NumDemos, aTotalSize);
+	}
+	else
+		str_copy(aListHeader, Localize("Recorded"), sizeof(aListHeader));
+	s_ListBox.DoHeader(&ListBox, aListHeader, UI()->GetListHeaderHeight());
 
 	// demo list column headers
 	CUIRect Headers;
