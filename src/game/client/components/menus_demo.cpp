@@ -652,7 +652,9 @@ void CMenus::RenderDemoList(CUIRect MainView)
 			vec4 IconColor = vec4(1, 1, 1, 1);
 			if(!DemoItem.m_IsDir)
 			{
-				if(DemoMarkerCount < 0)
+				if(DemoItem.m_MapStatus == 0)
+					IconColor = vec4(1.0f, 0.4f, 0.4f, 1.0f); // map missing
+				else if(DemoMarkerCount < 0)
 					IconColor = vec4(0.6f, 0.6f, 0.6f, 1.0f); // not loaded
 				else if(DemoMarkerCount > 0)
 					IconColor = vec4(0.5, 1, 0.5, 1);
