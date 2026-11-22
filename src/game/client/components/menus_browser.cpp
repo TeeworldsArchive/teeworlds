@@ -2097,13 +2097,25 @@ void CMenus::RenderDetailScoreboard(CUIRect View, const CServerInfo *pInfo, int 
 
 void CMenus::RenderServerbrowserServerDetail(CUIRect View, const CServerInfo *pInfo)
 {
-	CUIRect ServerHeader, ServerDetails, ServerScoreboard;
+	CUIRect ServerHeader, ServerDetails, ServerScoreboard, CopyButton;
 
-	// split off a piece to use for scoreboard
-	View.HSplitTop((pInfo->m_Flags & IServerBrowser::FLAG_LEGACY) ? 125.0f : 80.0f, &ServerDetails, &ServerScoreboard);
+	// split off a piece to use for scoreboard, leaving room for the copy button below the details
+	const float DetailsHeight = (pInfo->m_Flags & IServerBrowser::FLAG_LEGACY) ? 125.0f : 80.0f;
+	View.HSplitTop(DetailsHeight + 20.0f, &ServerDetails, &ServerScoreboard);
+	ServerDetails.HSplitBottom(20.0f, &ServerDetails, &CopyButton);
+	CopyButton.HSplitTop(2.0f, 0, &CopyButton);
 
 	// server details
 	RenderDetailInfo(ServerDetails, pInfo, CUI::ms_DefaultTextColor, CUI::ms_DefaultTextOutlineColor);
+
+	static CButtonContainer s_CopyAddressButton;
+	if(DoButton_Menu(&s_CopyAddressButton, Localize("Copy address"), 0, &CopyButton))
+	{
+		char aBuf[512];
+		str_format(aBuf, sizeof(aBuf), "%s (%s)", pInfo->m_aAddress, pInfo->m_aName);
+		Input()->SetClipboardText(aBuf);
+	}
+	UI()->DoTooltip(&s_CopyAddressButton, &CopyButton, Localize("Copy this server's address and name to the clipboard."));
 
 	// server scoreboard
 	ServerScoreboard.HSplitTop(UI()->GetListHeaderHeight(), &ServerHeader, &ServerScoreboard);
@@ -2121,7 +2133,7 @@ void CMenus::RenderServerbrowserBottomBox(CUIRect MainView)
 {
 	// same size like tabs in top but variables not really needed
 	float Spacing = 3.0f;
-	float ButtonWidth = (MainView.w - Spacing * 2.0f) / 3.0f;
+	float ButtonWidth = MainView.w / 2.0f - Spacing / 2.0f;
 
 	// render background
 	RenderBackgroundShadow(&MainView, true);
@@ -2146,17 +2158,6 @@ void CMenus::RenderServerbrowserBottomBox(CUIRect MainView)
 	{
 		Client()->Connect(GetServerBrowserAddress());
 	}
-
-	MainView.VSplitLeft(Spacing, 0, &MainView); // little space
-	MainView.VSplitLeft(ButtonWidth, &Button, &MainView);
-	static CButtonContainer s_CopyAddressButton;
-	if(DoButton_Menu(&s_CopyAddressButton, Localize("Copy address"), 0, &Button))
-	{
-		const char *pAddress = GetServerBrowserAddress();
-		if(pAddress && pAddress[0])
-			Input()->SetClipboardText(pAddress);
-	}
-	UI()->DoTooltip(&s_CopyAddressButton, &Button, Localize("Copy the selected server address to the clipboard."));
 }
 
 void CMenus::InitGametypeAlias()
