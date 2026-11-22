@@ -863,10 +863,29 @@ void CMenus::RenderDemoList(CUIRect MainView)
 			}
 			else // file
 			{
-				str_format(m_aDemoLoadingFile, sizeof(m_aDemoLoadingFile), "%s/%s", m_aCurrentDemoFolder, m_lDemos[m_DemolistSelectedIndex].m_aFilename);
-				m_DemoLoadingStorageType = m_lDemos[m_DemolistSelectedIndex].m_StorageType;
-				m_Popup = POPUP_LOADING_DEMO;
-				UI()->SetActiveItem(0);
+				CDemoItem &Item = m_lDemos[m_DemolistSelectedIndex];
+				const bool Valid = FetchHeader(&Item);
+				if(Valid)
+					Item.m_MapStatus = DemoMapAvailable(Item.m_Info, Storage()) ? 1 : 0;
+				if(!Valid)
+				{
+					PopupMessage(Localize("Error"), Localize("Unable to load the demo"), Localize("Ok"));
+					UI()->SetActiveItem(0);
+				}
+				else if(Item.m_MapStatus == 0)
+				{
+					char aBuf[256];
+					str_format(aBuf, sizeof(aBuf), Localize("The map '%s' required by this demo is not available."), Item.m_Info.m_aMapName);
+					PopupMessage(Localize("Missing map"), aBuf, Localize("Ok"));
+					UI()->SetActiveItem(0);
+				}
+				else
+				{
+					str_format(m_aDemoLoadingFile, sizeof(m_aDemoLoadingFile), "%s/%s", m_aCurrentDemoFolder, Item.m_aFilename);
+					m_DemoLoadingStorageType = Item.m_StorageType;
+					m_Popup = POPUP_LOADING_DEMO;
+					UI()->SetActiveItem(0);
+				}
 			}
 		}
 	}
