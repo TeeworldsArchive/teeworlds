@@ -423,10 +423,13 @@ void CMenus::DemolistOnUpdate(bool Reset)
 struct CDemoMapCheckData
 {
 	const char *m_pMapName;
+	unsigned m_Crc;
+	unsigned m_Size;
+	IStorage *m_pStorage;
 	bool m_Found;
 };
 
-static int DemoMapCheckCallback(const char *pFilename, int IsDir, [[maybe_unused]] int StorageType, void *pUser)
+static int DemoMapCheckCallback(const char *pFilename, int IsDir, int StorageType, void *pUser)
 {
 	CDemoMapCheckData *pData = static_cast<CDemoMapCheckData *>(pUser);
 	if(IsDir || !str_endswith(pFilename, ".map"))
@@ -434,21 +437,31 @@ static int DemoMapCheckCallback(const char *pFilename, int IsDir, [[maybe_unused
 	const int NameLength = str_length(pData->m_pMapName);
 	if(str_startswith(pFilename, pData->m_pMapName) && pFilename[NameLength] == '_')
 	{
-		pData->m_Found = true;
-		return 1;
+		char aPath[IO_MAX_PATH_LENGTH];
+		str_format(aPath, sizeof(aPath), "downloadedmaps/%s", pFilename);
+		SHA256_DIGEST Sha256;
+		unsigned Crc = 0;
+		unsigned Size = 0;
+		if(pData->m_pStorage->GetHashAndSize(aPath, StorageType, &Sha256, &Crc, &Size) && Crc == pData->m_Crc && Size == pData->m_Size)
+		{
+			pData->m_Found = true;
+			return 1;
+		}
 	}
 	return 0;
 }
 
 static bool DemoMapAvailable(const CDemoHeader &Info, IStorage *pStorage)
 {
+	const unsigned Crc = bytes_be_to_uint(Info.m_aMapCrc);
+	const unsigned Size = bytes_be_to_uint(Info.m_aMapSize);
 	char aMapFile[128];
 	char aFound[IO_MAX_PATH_LENGTH];
 	str_format(aMapFile, sizeof(aMapFile), "%s.map", Info.m_aMapName);
-	if(pStorage->FindFile(aMapFile, "maps", IStorage::TYPE_ALL, aFound, sizeof(aFound)))
+	if(pStorage->FindFile(aMapFile, "maps", IStorage::TYPE_ALL, aFound, sizeof(aFound), 0, Crc, Size))
 		return true;
 
-	CDemoMapCheckData Data = {Info.m_aMapName, false};
+	CDemoMapCheckData Data = {Info.m_aMapName, Crc, Size, pStorage, false};
 	pStorage->ListDirectory(IStorage::TYPE_ALL, "downloadedmaps", DemoMapCheckCallback, &Data);
 	return Data.m_Found;
 }
