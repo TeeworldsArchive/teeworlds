@@ -2121,7 +2121,7 @@ void CMenus::RenderServerbrowserBottomBox(CUIRect MainView)
 {
 	// same size like tabs in top but variables not really needed
 	float Spacing = 3.0f;
-	float ButtonWidth = MainView.w / 2.0f - Spacing / 2.0f;
+	float ButtonWidth = (MainView.w - Spacing * 2.0f) / 3.0f;
 
 	// render background
 	RenderBackgroundShadow(&MainView, true);
@@ -2146,6 +2146,17 @@ void CMenus::RenderServerbrowserBottomBox(CUIRect MainView)
 	{
 		Client()->Connect(GetServerBrowserAddress());
 	}
+
+	MainView.VSplitLeft(Spacing, 0, &MainView); // little space
+	MainView.VSplitLeft(ButtonWidth, &Button, &MainView);
+	static CButtonContainer s_CopyAddressButton;
+	if(DoButton_Menu(&s_CopyAddressButton, Localize("Copy address"), 0, &Button))
+	{
+		const char *pAddress = GetServerBrowserAddress();
+		if(pAddress && pAddress[0])
+			Input()->SetClipboardText(pAddress);
+	}
+	UI()->DoTooltip(&s_CopyAddressButton, &Button, Localize("Copy the selected server address to the clipboard."));
 }
 
 void CMenus::InitGametypeAlias()
