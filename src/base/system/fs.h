@@ -30,6 +30,7 @@ typedef struct
 	const char *m_pName;
 	time_t m_TimeCreated; // seconds since UNIX Epoch
 	time_t m_TimeModified; // seconds since UNIX Epoch
+	long long m_Size; // file size in bytes, 0 for directories
 } CFsFileInfo;
 
 /*

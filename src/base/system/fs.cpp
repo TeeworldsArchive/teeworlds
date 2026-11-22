@@ -127,6 +127,7 @@ void fs_listdir_fileinfo(const char *dir, FS_LISTDIR_CALLBACK_FILEINFO cb, int t
 		info.m_pName = buffer2;
 		info.m_TimeCreated = filetime_to_unixtime(&finddata.ftCreationTime);
 		info.m_TimeModified = filetime_to_unixtime(&finddata.ftLastWriteTime);
+		info.m_Size = ((long long)finddata.nFileSizeHigh << 32) | finddata.nFileSizeLow;
 
 		if(cb(&info, (finddata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0, type, user))
 			break;
@@ -156,6 +157,8 @@ void fs_listdir_fileinfo(const char *dir, FS_LISTDIR_CALLBACK_FILEINFO cb, int t
 		info.m_pName = entry->d_name;
 		info.m_TimeCreated = created;
 		info.m_TimeModified = modified;
+		struct stat sb;
+		info.m_Size = stat(buffer, &sb) == 0 ? (long long)sb.st_size : 0;
 
 		if(cb(&info, (entry->d_type == DT_UNKNOWN || entry->d_type == DT_LNK) ? fs_is_dir(buffer) : entry->d_type == DT_DIR, type, user))
 			break;

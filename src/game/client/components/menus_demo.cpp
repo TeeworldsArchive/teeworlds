@@ -20,11 +20,22 @@
 #include "menus.h"
 
 CMenus::CColumn CMenus::ms_aDemoCols[] = {
-	// Localize("Name"); Localize("Length"); Localize("Date"); - these strings are localized within CLocConstString
+	// Localize("Name"); Localize("Length"); Localize("Size"); Localize("Date"); - these strings are localized within CLocConstString
 	{COL_DEMO_NAME, CMenus::SORT_DEMONAME, "Name", 0, 100.0f, 0, {}, {}, TEXTALIGN_CENTER},
 	{COL_DEMO_LENGTH, CMenus::SORT_LENGTH, "Length", 1, 80.0f, 0, {}, {}, TEXTALIGN_CENTER},
+	{COL_DEMO_SIZE, CMenus::SORT_SIZE, "Size", 1, 70.0f, 0, {}, {}, TEXTALIGN_CENTER},
 	{COL_DEMO_DATE, CMenus::SORT_DATE, "Date", 1, 170.0f, 0, {}, {}, TEXTALIGN_CENTER},
 };
+
+static void FormatFileSize(char *pBuf, int Size, int64 Bytes)
+{
+	if(Bytes >= 1024 * 1024)
+		str_format(pBuf, Size, "%.1f MiB", Bytes / 1024.0f / 1024.0f);
+	else if(Bytes >= 1024)
+		str_format(pBuf, Size, "%.1f KiB", Bytes / 1024.0f);
+	else
+		str_format(pBuf, Size, "%lld B", (long long)Bytes);
+}
 
 void CMenus::RenderDemoPlayer(CUIRect MainView)
 {
@@ -379,6 +390,7 @@ int CMenus::DemolistFetchCallback(const CFsFileInfo *pFileInfo, int IsDir, int S
 	{
 		str_truncate(Item.m_aName, sizeof(Item.m_aName), pName, str_length(pName) - 5);
 		Item.m_Date = pFileInfo->m_TimeModified;
+		Item.m_Size = (int64)pFileInfo->m_Size;
 	}
 	Item.m_IsDir = IsDir != 0;
 	Item.m_StorageType = StorageType;
@@ -475,7 +487,7 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	}
 
 	static bool s_DemoDetailsActive = true;
-	const int NumOptions = 8;
+	const int NumOptions = 9;
 	const float ButtonHeight = 20.0f;
 	const float ButtonSpacing = 2.0f;
 	const float HMargin = 5.0f;
@@ -624,6 +636,15 @@ void CMenus::RenderDemoList(CUIRect MainView)
 					if(!Item.m_Selected)
 						TextRender()->TextColor(CUI::ms_TransparentTextColor);
 					UI()->DoLabel(&Button, aLength, Item.m_Rect.h * CUI::ms_FontmodHeight * 0.8f, TEXTALIGN_RIGHT);
+				}
+				else if(ID == COL_DEMO_SIZE && !DemoItem.m_IsDir)
+				{
+					char aSize[32];
+					FormatFileSize(aSize, sizeof(aSize), DemoItem.m_Size);
+					Button.VMargin(4.0f, &Button);
+					if(!Item.m_Selected)
+						TextRender()->TextColor(CUI::ms_TransparentTextColor);
+					UI()->DoLabel(&Button, aSize, Item.m_Rect.h * CUI::ms_FontmodHeight * 0.8f, TEXTALIGN_RIGHT);
 				}
 				else if(ID == COL_DEMO_DATE && !DemoItem.m_IsDir)
 				{
@@ -791,6 +812,11 @@ float CMenus::RenderDemoDetails(CUIRect View)
 		char aBuf[64];
 		str_format(aBuf, sizeof(aBuf), "%d:%02d", Length / 60, Length % 60);
 		DoInfoBox(&Button, Localize("Length"), aBuf);
+
+		View.HSplitTop(Spacing, 0, &View);
+		View.HSplitTop(ButtonHeight, &Button, &View);
+		FormatFileSize(aBuf, sizeof(aBuf), m_lDemos[m_DemolistSelectedIndex].m_Size);
+		DoInfoBox(&Button, Localize("File size"), aBuf);
 
 		View.HSplitTop(Spacing, 0, &View);
 		View.HSplitTop(ButtonHeight, &Button, &View);

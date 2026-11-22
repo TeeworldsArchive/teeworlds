@@ -301,6 +301,7 @@ private:
 		SORT_DEMONAME = 0,
 		SORT_LENGTH,
 		SORT_DATE,
+		SORT_SIZE,
 	};
 
 	struct CDemoItem
@@ -310,12 +311,13 @@ private:
 		bool m_IsDir;
 		int m_StorageType;
 		time_t m_Date;
+		int64 m_Size;
 
 		bool m_InfosLoaded;
 		bool m_Valid;
 		CDemoHeader m_Info;
 
-		CDemoItem() : m_InfosLoaded(false), m_Valid(false) {}
+		CDemoItem() : m_Size(0), m_InfosLoaded(false), m_Valid(false) {}
 
 		int GetMarkerCount() const
 		{
@@ -370,6 +372,8 @@ private:
 				return Left.Length() < Right.Length();
 			else if(m_Type == SORT_DATE)
 				return Left.m_Date < Right.m_Date;
+			else if(m_Type == SORT_SIZE)
+				return Left.m_Size < Right.m_Size;
 			return false;
 		}
 	};
@@ -509,6 +513,7 @@ private:
 
 		COL_DEMO_NAME = 0,
 		COL_DEMO_LENGTH,
+		COL_DEMO_SIZE,
 		COL_DEMO_DATE,
 		NUM_DEMO_COLS,
 
