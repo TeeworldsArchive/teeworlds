@@ -2109,14 +2109,12 @@ void CMenus::RenderServerbrowserServerDetail(CUIRect View, const CServerInfo *pI
 	RenderDetailInfo(ServerDetails, pInfo, CUI::ms_DefaultTextColor, CUI::ms_DefaultTextOutlineColor);
 
 	static CButtonContainer s_CopyAddressButton;
-	static int64 s_CopiedTime = 0;
 	char aCopyText[512];
 	str_format(aCopyText, sizeof(aCopyText), "%s (%s)", pInfo->m_aAddress, pInfo->m_aName);
-	const bool JustCopied = s_CopiedTime != 0 && time_get() - s_CopiedTime < 2 * time_freq();
-	if(DoButton_Menu(&s_CopyAddressButton, JustCopied ? Localize("Copied!") : Localize("Copy address"), 0, &CopyButton))
+	if(DoButton_Menu(&s_CopyAddressButton, Localize("Copy address"), 0, &CopyButton))
 	{
 		Input()->SetClipboardText(aCopyText);
-		s_CopiedTime = time_get();
+		UI()->DoToast(Localize("Copied server address and name"));
 	}
 	UI()->DoTooltip(&s_CopyAddressButton, &CopyButton, aCopyText);
 
