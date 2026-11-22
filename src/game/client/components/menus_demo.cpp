@@ -683,6 +683,8 @@ void CMenus::RenderDemoList(CUIRect MainView)
 			}
 
 			DoIcon(IMAGE_FILEICONS, DemoItem.m_IsDir ? SPRITE_FILE_FOLDER : SPRITE_FILE_DEMO1, &FileIcon, &IconColor);
+			if(DemoItem.m_MapStatus == 0)
+				UI()->DoTooltip(&DemoItem.m_MapStatus, &FileIcon, Localize("The map required by this demo is missing."));
 
 			for(int c = 0; c < NumCols; c++)
 			{
