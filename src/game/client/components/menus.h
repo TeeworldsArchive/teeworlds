@@ -302,6 +302,7 @@ private:
 		SORT_LENGTH,
 		SORT_DATE,
 		SORT_SIZE,
+		SORT_MAP,
 	};
 
 	struct CDemoItem
@@ -375,6 +376,14 @@ private:
 				return Left.m_Date < Right.m_Date;
 			else if(m_Type == SORT_SIZE)
 				return Left.m_Size < Right.m_Size;
+			else if(m_Type == SORT_MAP)
+			{
+				const bool LeftLoaded = Left.m_InfosLoaded && Left.m_Valid;
+				const bool RightLoaded = Right.m_InfosLoaded && Right.m_Valid;
+				if(LeftLoaded != RightLoaded)
+					return LeftLoaded;
+				return str_comp_nocase(Left.m_Info.m_aMapName, Right.m_Info.m_aMapName) < 0;
+			}
 			return false;
 		}
 	};
@@ -516,6 +525,7 @@ private:
 
 		COL_DEMO_NAME = 0,
 		COL_DEMO_LENGTH,
+		COL_DEMO_MAP,
 		COL_DEMO_SIZE,
 		COL_DEMO_DATE,
 		NUM_DEMO_COLS,

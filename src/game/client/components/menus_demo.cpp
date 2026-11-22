@@ -20,9 +20,10 @@
 #include "menus.h"
 
 CMenus::CColumn CMenus::ms_aDemoCols[] = {
-	// Localize("Name"); Localize("Length"); Localize("Size"); Localize("Date"); - these strings are localized within CLocConstString
+	// Localize("Name"); Localize("Length"); Localize("Map"); Localize("Size"); Localize("Date"); - these strings are localized within CLocConstString
 	{COL_DEMO_NAME, CMenus::SORT_DEMONAME, "Name", 0, 100.0f, 0, {}, {}, TEXTALIGN_CENTER},
 	{COL_DEMO_LENGTH, CMenus::SORT_LENGTH, "Length", 1, 80.0f, 0, {}, {}, TEXTALIGN_CENTER},
+	{COL_DEMO_MAP, CMenus::SORT_MAP, "Map", 1, 110.0f, 0, {}, {}, TEXTALIGN_CENTER},
 	{COL_DEMO_SIZE, CMenus::SORT_SIZE, "Size", 1, 70.0f, 0, {}, {}, TEXTALIGN_CENTER},
 	{COL_DEMO_DATE, CMenus::SORT_DATE, "Date", 1, 170.0f, 0, {}, {}, TEXTALIGN_CENTER},
 };
@@ -712,6 +713,14 @@ void CMenus::RenderDemoList(CUIRect MainView)
 					if(!Item.m_Selected)
 						TextRender()->TextColor(CUI::ms_TransparentTextColor);
 					UI()->DoLabel(&Button, aLength, Item.m_Rect.h * CUI::ms_FontmodHeight * 0.8f, TEXTALIGN_RIGHT);
+				}
+				else if(ID == COL_DEMO_MAP && !DemoItem.m_IsDir)
+				{
+					const char *pMap = DemoItem.m_InfosLoaded && DemoItem.m_Valid ? DemoItem.m_Info.m_aMapName : "...";
+					Button.VMargin(4.0f, &Button);
+					if(!Item.m_Selected)
+						TextRender()->TextColor(DemoItem.m_MapStatus == 0 ? vec4(1.0f, 0.4f, 0.4f, 1.0f) : CUI::ms_TransparentTextColor);
+					UI()->DoLabel(&Button, pMap, Item.m_Rect.h * CUI::ms_FontmodHeight * 0.8f, TEXTALIGN_LEFT);
 				}
 				else if(ID == COL_DEMO_SIZE && !DemoItem.m_IsDir)
 				{
