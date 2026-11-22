@@ -29,7 +29,7 @@ bool CFileCollection::IsFilenameValid(const char *pFilename, int64 *pTimestamp)
 	else
 	{
 		if(str_length(pFilename) != m_FileDescLength + TIMESTAMP_LENGTH + m_FileExtLength ||
-			str_startswith(pFilename, m_aFileDesc))
+			!str_startswith(pFilename, m_aFileDesc))
 			return false;
 		pFilename += m_FileDescLength;
 	}

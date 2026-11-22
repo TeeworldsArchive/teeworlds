@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <engine/storage.h>
+#include <engine/shared/filecollection.h>
 
 TEST(Storage, FindFile)
 {
@@ -45,3 +46,43 @@ TEST(Storage, FindFile)
 
 	EXPECT_TRUE(pStorage->RemoveFile(Info.m_aFilename, IStorage::TYPE_SAVE));
 }
+
+static void WriteTestDemo(IStorage *pStorage, const char *pName)
+{
+	char aPath[64];
+	str_format(aPath, sizeof(aPath), "fc_test/%s", pName);
+	IOHANDLE File = pStorage->OpenFile(aPath, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	ASSERT_TRUE(File);
+	EXPECT_EQ(io_write(File, "0123456789", 10), 10);
+	EXPECT_FALSE(io_close(File));
+}
+
+static bool TestDemoExists(IStorage *pStorage, const char *pName)
+{
+	char aPath[64];
+	str_format(aPath, sizeof(aPath), "fc_test/%s", pName);
+	IOHANDLE File = pStorage->OpenFile(aPath, IOFLAG_READ, IStorage::TYPE_SAVE);
+	if(!File)
+		return false;
+	io_close(File);
+	return true;
+}
+
+TEST(FileCollection, RemovesOldestBySize)
+{
+	IStorage *pStorage = CreateTestStorage();
+	ASSERT_TRUE(pStorage->CreateFolder("fc_test", IStorage::TYPE_SAVE));
+	WriteTestDemo(pStorage, "DEMO_2024-01-01_00-00-01.demo");
+	WriteTestDemo(pStorage, "DEMO_2024-01-01_00-00-02.demo");
+	WriteTestDemo(pStorage, "DEMO_2024-01-01_00-00-03.demo");
+
+	CFileCollection Collection;
+	Collection.Init(pStorage, "fc_test", "DEMO", ".demo", 0, 15);
+
+	EXPECT_FALSE(TestDemoExists(pStorage, "DEMO_2024-01-01_00-00-01.demo"));
+	EXPECT_FALSE(TestDemoExists(pStorage, "DEMO_2024-01-01_00-00-02.demo"));
+	EXPECT_TRUE(TestDemoExists(pStorage, "DEMO_2024-01-01_00-00-03.demo"));
+
+	pStorage->RemoveFile("fc_test/DEMO_2024-01-01_00-00-03.demo", IStorage::TYPE_SAVE);
+}
+
