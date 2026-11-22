@@ -167,8 +167,8 @@ void CFileCollection::Init(IStorage *pStorage, const char *pPath, const char *pF
 			BuildTimestring(m_aEntries[i].m_Timestamp, aTimestring);
 			str_format(aBuf, sizeof(aBuf), "%s/%s_%s%s", m_aPath, m_aFileDesc, aTimestring, m_aFileExt);
 		}
-		m_pStorage->RemoveFile(aBuf, IStorage::TYPE_SAVE);
-		TotalSize -= m_aEntries[i].m_Size;
+		if(m_pStorage->RemoveFile(aBuf, IStorage::TYPE_SAVE))
+			TotalSize -= m_aEntries[i].m_Size;
 	}
 }
 
