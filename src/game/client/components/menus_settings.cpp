@@ -851,7 +851,7 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 	Game.Draw(vec4(0.0f, 0.0f, 0.0f, 0.25f));
 
 	// render client menu background
-	NumOptions = 6;
+	NumOptions = Config()->m_ClAutoDemoRecord ? 6 : 5;
 	BackgroundHeight = (float) (NumOptions + 1) * ButtonHeight + (float) NumOptions * Spacing;
 
 	MainView.HSplitTop(10.0f, 0, &MainView);
@@ -998,11 +998,6 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 		Config()->m_ClShowSkinChat ^= 1;
 	if(DoButton_CheckBox(&Config()->m_ClShowLocalTimeAlways, Localize("Always show local time"), Config()->m_ClShowLocalTimeAlways, &ClientRight))
 		Config()->m_ClShowLocalTimeAlways ^= 1;
-
-	Client.HSplitTop(Spacing, 0, &Client);
-	Client.HSplitTop(ButtonHeight, &ClientLeft, &Client);
-	if(DoButton_CheckBox(&Config()->m_ClShowfps, Localize("Show FPS counter"), Config()->m_ClShowfps, &ClientLeft))
-		Config()->m_ClShowfps ^= 1;
 
 	Client.HSplitTop(Spacing, 0, &Client);
 	Client.HSplitTop(ButtonHeight, &Button, &Client);
@@ -1657,6 +1652,8 @@ void CMenus::RenderSettingsGraphics(CUIRect MainView)
 	int NumOptions = 4;
 	if(Graphics()->GetNumScreens() > 1 && !Config()->m_GfxFullscreen)
 		++NumOptions;
+	if(!Config()->m_GfxVsync && Config()->m_GfxLimitFps)
+		++NumOptions; // max fps row
 	float ButtonHeight = 20.0f;
 	float Spacing = 2.0f;
 	float BackgroundHeight = (float) (NumOptions + 1) * ButtonHeight + (float) NumOptions * Spacing;
@@ -1808,6 +1805,11 @@ void CMenus::RenderSettingsGraphics(CUIRect MainView)
 				&Button, Localize("Max fps"), 30, 300);
 		}
 	}
+
+	ScreenRight.HSplitTop(Spacing, 0, &ScreenRight);
+	ScreenRight.HSplitTop(ButtonHeight, &Button, &ScreenRight);
+	if(DoButton_CheckBox(&Config()->m_ClShowfps, Localize("Show FPS counter"), Config()->m_ClShowfps, &Button))
+		Config()->m_ClShowfps ^= 1;
 
 	// UI scale button
 	{
