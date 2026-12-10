@@ -520,6 +520,18 @@ int CGraphics_Threaded::LoadTextureRawSub(CTextureHandle TextureID, int x, int y
 	return 0;
 }
 
+void CGraphics_Threaded::GenerateMipmaps(CTextureHandle TextureID)
+{
+	if(!TextureID.IsValid())
+		return;
+
+	FlushPendingVertices();
+
+	CCommandBuffer::CTextureGenerateMipmapsCommand Cmd;
+	Cmd.m_Slot = TextureID.Id();
+	m_pCommandBuffer->AddCommand(Cmd);
+}
+
 bool CGraphics_Threaded::TilemapShaderEnabled() const
 {
 	return true;

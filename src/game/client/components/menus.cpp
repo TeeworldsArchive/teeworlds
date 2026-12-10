@@ -166,6 +166,7 @@ bool CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText
 			Graphics()->TextureSet(pImage->m_GreyTexture);
 			Graphics()->WrapClamp();
 			Graphics()->QuadsBegin();
+			Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, pImage->m_GreyLayer);
 			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 			IGraphics::CQuadItem QuadItem(Image.x, Image.y, Image.w, Image.h);
 			Graphics()->SingleQuadDrawTL(&QuadItem);
@@ -176,6 +177,7 @@ bool CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText
 				Graphics()->TextureSet(pImage->m_OrgTexture);
 				Graphics()->WrapClamp();
 				Graphics()->QuadsBegin();
+				Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, pImage->m_OrgLayer);
 				Graphics()->SetColor(1.0f * FadeVal, 1.0f * FadeVal, 1.0f * FadeVal, FadeVal);
 				Graphics()->SingleQuadDrawTL(&QuadItem);
 				Graphics()->QuadsEnd();
@@ -857,14 +859,24 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 	}
 
 	CMenuImage MenuImage;
-	MenuImage.m_OrgTexture = pSelf->Graphics()->LoadTextureRaw(Info.m_Width, Info.m_Height, 1, Info.m_Format, Info.m_pData, Info.m_Format, 0);
+	MenuImage.m_OrgLayer = 0;
+	MenuImage.m_GreyLayer = 0;
 
-	unsigned char *d = (unsigned char *) Info.m_pData;
+	// the grey variant is a copy, the original stays untouched for the array
+	const int Step = Info.GetPixelSize();
+	const size_t DataSize = (size_t) Info.m_Width * Info.m_Height * Step;
+	unsigned char *pGreyData = (unsigned char *) mem_alloc(DataSize);
+	if(!pGreyData)
+	{
+		mem_free(Info.m_pData);
+		return 0;
+	}
+	mem_copy(pGreyData, Info.m_pData, DataSize);
+
+	unsigned char *d = pGreyData;
 	// int Pitch = Info.m_Width*4;
 
 	// create colorless version
-	const int Step = Info.GetPixelSize();
-
 	// make the texture gray scale
 	for(int i = 0; i < Info.m_Width * Info.m_Height; i++)
 	{
@@ -910,8 +922,13 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 		}
 	*/
 
-	MenuImage.m_GreyTexture = pSelf->Graphics()->LoadTextureRaw(Info.m_Width, Info.m_Height, 1, Info.m_Format, Info.m_pData, Info.m_Format, 0);
-	mem_free(Info.m_pData);
+	CMenuImageData Data;
+	Data.m_Width = Info.m_Width;
+	Data.m_Height = Info.m_Height;
+	Data.m_Format = Info.m_Format;
+	Data.m_pOrgData = Info.m_pData;
+	Data.m_pGreyData = pGreyData;
+	pSelf->m_lMenuImageData.add(Data);
 
 	// set menu image data
 	str_truncate(MenuImage.m_aName, sizeof(MenuImage.m_aName), pName, str_length(pName) - 4);
@@ -921,6 +938,69 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 	pSelf->RenderLoading(5);
 
 	return 0;
+}
+
+void CMenus::FinalizeMenuImages()
+{
+	if(!m_lMenuImageData.size())
+		return;
+
+	bool SameSize = true;
+	const CMenuImageData &First = m_lMenuImageData[0];
+	for(int i = 1; i < m_lMenuImageData.size(); i++)
+	{
+		if(m_lMenuImageData[i].m_Width != First.m_Width || m_lMenuImageData[i].m_Height != First.m_Height || m_lMenuImageData[i].m_Format != First.m_Format)
+		{
+			SameSize = false;
+			break;
+		}
+	}
+
+	bool Packed = false;
+	if(SameSize)
+	{
+		const int NumImages = m_lMenuImageData.size();
+		const size_t ImageSize = (size_t) First.m_Width * First.m_Height * CImageInfo::GetPixelSize(First.m_Format);
+		unsigned char *pData = (unsigned char *) mem_alloc(ImageSize * NumImages * 2);
+		if(pData)
+		{
+			for(int i = 0; i < NumImages; i++)
+			{
+				mem_copy(pData + (size_t) (i * 2 + 0) * ImageSize, m_lMenuImageData[i].m_pOrgData, ImageSize);
+				mem_copy(pData + (size_t) (i * 2 + 1) * ImageSize, m_lMenuImageData[i].m_pGreyData, ImageSize);
+			}
+			IGraphics::CTextureHandle Texture = Graphics()->LoadTextureRaw(First.m_Width, First.m_Height, NumImages * 2, First.m_Format, pData, First.m_Format, 0);
+			mem_free(pData);
+			for(int i = 0; i < NumImages; i++)
+			{
+				m_lMenuImages[i].m_OrgTexture = Texture;
+				m_lMenuImages[i].m_GreyTexture = Texture;
+				m_lMenuImages[i].m_OrgLayer = i * 2 + 0;
+				m_lMenuImages[i].m_GreyLayer = i * 2 + 1;
+			}
+			Packed = true;
+		}
+	}
+
+	// custom menu images may not share a size, keep them as separate textures
+	if(!Packed)
+	{
+		for(int i = 0; i < m_lMenuImageData.size(); i++)
+		{
+			const CMenuImageData &Data = m_lMenuImageData[i];
+			m_lMenuImages[i].m_OrgTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pOrgData, Data.m_Format, 0);
+			m_lMenuImages[i].m_GreyTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pGreyData, Data.m_Format, 0);
+			m_lMenuImages[i].m_OrgLayer = 0;
+			m_lMenuImages[i].m_GreyLayer = 0;
+		}
+	}
+
+	for(int i = 0; i < m_lMenuImageData.size(); i++)
+	{
+		mem_free(m_lMenuImageData[i].m_pOrgData);
+		mem_free(m_lMenuImageData[i].m_pGreyData);
+	}
+	m_lMenuImageData.clear();
 }
 
 const CMenus::CMenuImage *CMenus::FindMenuImage(const char *pName)
@@ -995,8 +1075,15 @@ void CMenus::OnInit()
 	m_MousePos.y = Graphics()->ScreenHeight() / 2;
 
 	// load menu images
+	for(int i = 0; i < m_lMenuImageData.size(); i++)
+	{
+		mem_free(m_lMenuImageData[i].m_pOrgData);
+		mem_free(m_lMenuImageData[i].m_pGreyData);
+	}
+	m_lMenuImageData.clear();
 	m_lMenuImages.clear();
 	Storage()->ListDirectory(IStorage::TYPE_ALL, "ui/menuimages", MenuImageScan, this);
+	FinalizeMenuImages();
 
 	// load filters
 	LoadFilters();
@@ -1606,12 +1693,17 @@ void CMenus::RenderMenu(CUIRect Screen)
 					Item.m_Rect.w = Item.m_Rect.h * 2;
 					Item.m_Rect.x += (OldWidth - Item.m_Rect.w) / 2.0f;
 
-					Graphics()->TextureSet(pEntry->m_Texture);
-					Graphics()->QuadsBegin();
-					Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-					IGraphics::CQuadItem QuadItem(Item.m_Rect.x, Item.m_Rect.y, Item.m_Rect.w, Item.m_Rect.h);
-					Graphics()->SingleQuadDrawTL(&QuadItem);
-					Graphics()->QuadsEnd();
+					IGraphics::CTextureHandle FlagTexture = m_pClient->m_pCountryFlags->Texture(pEntry->m_TextureIndex);
+					if(FlagTexture.IsValid())
+					{
+						Graphics()->TextureSet(FlagTexture);
+						Graphics()->QuadsBegin();
+						Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, pEntry->m_Layer);
+						Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+						IGraphics::CQuadItem QuadItem(Item.m_Rect.x, Item.m_Rect.y, Item.m_Rect.w, Item.m_Rect.h);
+						Graphics()->SingleQuadDrawTL(&QuadItem);
+						Graphics()->QuadsEnd();
+					}
 
 					UI()->DoLabelSelected(&Label, pEntry->m_aCountryCodeString, Item.m_Selected, 10.0f, TEXTALIGN_CENTER);
 				}

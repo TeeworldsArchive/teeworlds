@@ -1315,6 +1315,17 @@ void CCommandProcessorFragment_SDLGPU::Cmd_Texture_Destroy(const CCommandBuffer:
 	m_aTextures[pCommand->m_Slot].m_MemSize = 0;
 }
 
+void CCommandProcessorFragment_SDLGPU::Cmd_Texture_GenerateMipmaps(const CCommandBuffer::CTextureGenerateMipmapsCommand *pCommand)
+{
+	if(pCommand->m_Slot < 0 || pCommand->m_Slot >= CCommandBuffer::MAX_TEXTURES)
+		return;
+	CTexture &Texture = m_aTextures[pCommand->m_Slot];
+	if(!Texture.m_Valid || !Texture.m_pTexture || Texture.m_BasicSamplerType != SAMPLER2D_MIPMAPS)
+		return;
+	if(EnsureCommandBuffer())
+		SDL_GenerateMipmapsForGPUTexture(m_pCommandBuffer, Texture.m_pTexture);
+}
+
 void CCommandProcessorFragment_SDLGPU::Cmd_Texture_Create(const CCommandBuffer::CTextureCreateCommand *pCommand)
 {
 	int Width;
@@ -1689,6 +1700,7 @@ bool CCommandProcessorFragment_SDLGPU::RunCommand(const CCommandBuffer::CCommand
 		case CCommandBuffer::CMD_TEXTURE_CREATE: Cmd_Texture_Create(static_cast<const CCommandBuffer::CTextureCreateCommand *>(pBaseCommand)); break;
 		case CCommandBuffer::CMD_TEXTURE_DESTROY: Cmd_Texture_Destroy(static_cast<const CCommandBuffer::CTextureDestroyCommand *>(pBaseCommand)); break;
 		case CCommandBuffer::CMD_TEXTURE_UPDATE: Cmd_Texture_Update(static_cast<const CCommandBuffer::CTextureUpdateCommand *>(pBaseCommand)); break;
+		case CCommandBuffer::CMD_TEXTURE_GENERATE_MIPMAPS: Cmd_Texture_GenerateMipmaps(static_cast<const CCommandBuffer::CTextureGenerateMipmapsCommand *>(pBaseCommand)); break;
 		case CCommandBuffer::CMD_CLEAR: Cmd_Clear(static_cast<const CCommandBuffer::CClearCommand *>(pBaseCommand)); break;
 		case CCommandBuffer::CMD_RENDER: Cmd_Render(static_cast<const CCommandBuffer::CRenderCommand *>(pBaseCommand)); break;
 		case CCommandBuffer::CMD_RENDER_TILEMAP_TEXTURE: Cmd_RenderTilemapTexture(static_cast<const CCommandBuffer::CRenderTilemapTextureCommand *>(pBaseCommand)); break;

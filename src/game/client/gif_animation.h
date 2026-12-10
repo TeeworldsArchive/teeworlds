@@ -88,17 +88,19 @@ public:
 	// Frames decoded in the background are uploaded from here.
 	void Update(IGraphics *pGraphics, float Seconds);
 	IGraphics::CTextureHandle Texture() const;
+	int TextureLayer() const;
 
 	int Width() const { return m_Width; }
 	int Height() const { return m_Height; }
-	bool IsValid() const { return m_lTextures.size() > 0; }
+	bool IsValid() const { return m_Texture.IsValid(); }
 	bool IsAnimated() const { return m_bAnimated; }
 
 private:
 	CGifDecoder *m_pDecoder;
 
-	// ring of textures around the frame being played
-	array<IGraphics::CTextureHandle> m_lTextures;
+	// one 2D array with a layer per ring slot
+	IGraphics::CTextureHandle m_Texture;
+	int m_TextureLayers;
 	array<int> m_lDelaysMs;
 	// absolute frame each slot holds, -1 while unused; the frame number keeps
 	// counting across loops so a slot can tell an old frame from a new one

@@ -658,12 +658,71 @@ int CMenus::ThemeIconScan(const char *pName, int IsDir, int DirType, void *pUser
 			str_format(aBuf, sizeof(aBuf), "loaded theme icon %s", pName);
 			pSelf->Console()->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "game", aBuf);
 
-			r.front().m_IconTexture = pSelf->Graphics()->LoadTextureRaw(Info.m_Width, Info.m_Height, 1, Info.m_Format, Info.m_pData, Info.m_Format, 0);
-			mem_free(Info.m_pData);
+			CThemeIconData Data;
+			Data.m_ThemeIndex = (int) (&r.front() - pSelf->m_lThemes.base_ptr());
+			Data.m_Width = Info.m_Width;
+			Data.m_Height = Info.m_Height;
+			Data.m_Format = Info.m_Format;
+			Data.m_pData = Info.m_pData;
+			pSelf->m_lThemeIconData.add(Data);
 			return 0;
 		}
 	}
 	return 0; // no existing theme
+}
+
+void CMenus::FinalizeThemeIcons()
+{
+	if(!m_lThemeIconData.size())
+		return;
+
+	bool SameSize = true;
+	const CThemeIconData &First = m_lThemeIconData[0];
+	for(int i = 1; i < m_lThemeIconData.size(); i++)
+	{
+		if(m_lThemeIconData[i].m_Width != First.m_Width || m_lThemeIconData[i].m_Height != First.m_Height || m_lThemeIconData[i].m_Format != First.m_Format)
+		{
+			SameSize = false;
+			break;
+		}
+	}
+
+	bool Packed = false;
+	if(SameSize)
+	{
+		const int Count = m_lThemeIconData.size();
+		const size_t ImageSize = (size_t) First.m_Width * First.m_Height * CImageInfo::GetPixelSize(First.m_Format);
+		unsigned char *pData = (unsigned char *) mem_alloc(ImageSize * Count);
+		if(pData)
+		{
+			for(int i = 0; i < Count; i++)
+				mem_copy(pData + (size_t) i * ImageSize, m_lThemeIconData[i].m_pData, ImageSize);
+			IGraphics::CTextureHandle Texture = Graphics()->LoadTextureRaw(First.m_Width, First.m_Height, Count, First.m_Format, pData, First.m_Format, 0);
+			mem_free(pData);
+			for(int i = 0; i < Count; i++)
+			{
+				CTheme &Theme = m_lThemes[m_lThemeIconData[i].m_ThemeIndex];
+				Theme.m_IconTexture = Texture;
+				Theme.m_IconLayer = i;
+			}
+			Packed = true;
+		}
+	}
+
+	if(!Packed)
+	{
+		for(int i = 0; i < m_lThemeIconData.size(); i++)
+		{
+			CThemeIconData &Data = m_lThemeIconData[i];
+			CTheme &Theme = m_lThemes[Data.m_ThemeIndex];
+			Theme.m_IconTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pData, Data.m_Format, 0);
+			Theme.m_IconLayer = 0;
+		}
+	}
+
+	for(int i = 0; i < m_lThemeIconData.size(); i++)
+		mem_free(m_lThemeIconData[i].m_pData);
+	m_lThemeIconData.clear();
 }
 
 void LoadLanguageIndexfile(IStorage *pStorage, IConsole *pConsole, sorted_array<CLanguage> *pLanguages)
@@ -756,6 +815,7 @@ void CMenus::RenderThemeSelection(CUIRect MainView, bool Header)
 		m_lThemes.add(CTheme("auto", false, false)); // auto theme
 		Storage()->ListDirectory(IStorage::TYPE_ALL, "ui/themes", ThemeScan, (CMenus *) this);
 		Storage()->ListDirectory(IStorage::TYPE_ALL, "ui/themes", ThemeIconScan, (CMenus *) this);
+		FinalizeThemeIcons();
 	}
 
 	int SelectedTheme = -1;
@@ -793,6 +853,7 @@ void CMenus::RenderThemeSelection(CUIRect MainView, bool Header)
 			Icon.HMargin(3.0f, &Icon);
 			Graphics()->TextureSet(Theme.m_IconTexture);
 			Graphics()->QuadsBegin();
+			Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, Theme.m_IconLayer);
 			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 			IGraphics::CQuadItem QuadItem(Icon.x, Icon.y, Icon.w, Icon.h);
 			Graphics()->SingleQuadDrawTL(&QuadItem);

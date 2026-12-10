@@ -177,10 +177,23 @@ private:
 		char m_aName[64];
 		IGraphics::CTextureHandle m_OrgTexture;
 		IGraphics::CTextureHandle m_GreyTexture;
+		int m_OrgLayer;
+		int m_GreyLayer;
 	};
 	array<CMenuImage> m_lMenuImages;
+	// decoded pixels are queued so all images can be packed into one array
+	struct CMenuImageData
+	{
+		int m_Width;
+		int m_Height;
+		int m_Format;
+		void *m_pOrgData;
+		void *m_pGreyData;
+	};
+	array<CMenuImageData> m_lMenuImageData;
 
 	static int MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser);
+	void FinalizeMenuImages();
 
 	const CMenuImage *FindMenuImage(const char *pName);
 
@@ -188,19 +201,30 @@ private:
 	class CTheme
 	{
 	public:
-		CTheme() {}
-		CTheme(const char *n, bool HasDay, bool HasNight) : m_Name(n), m_HasDay(HasDay), m_HasNight(HasNight) {}
+		CTheme() : m_IconLayer(0) {}
+		CTheme(const char *n, bool HasDay, bool HasNight) : m_Name(n), m_HasDay(HasDay), m_HasNight(HasNight), m_IconLayer(0) {}
 
 		string m_Name;
 		bool m_HasDay;
 		bool m_HasNight;
 		IGraphics::CTextureHandle m_IconTexture;
+		int m_IconLayer;
 		bool operator<(const CTheme &Other) const { return m_Name < Other.m_Name; }
 	};
 	sorted_array<CTheme> m_lThemes;
+	struct CThemeIconData
+	{
+		int m_ThemeIndex;
+		int m_Width;
+		int m_Height;
+		int m_Format;
+		void *m_pData;
+	};
+	array<CThemeIconData> m_lThemeIconData;
 
 	static int ThemeScan(const char *pName, int IsDir, int DirType, void *pUser);
 	static int ThemeIconScan(const char *pName, int IsDir, int DirType, void *pUser);
+	void FinalizeThemeIcons();
 
 	// gametype icons
 	class CGameIcon

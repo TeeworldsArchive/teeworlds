@@ -50,6 +50,7 @@ public:
 	virtual int UnloadTexture([[maybe_unused]] IGraphics::CTextureHandle *Index) override { return 0; };
 	virtual IGraphics::CTextureHandle LoadTextureRaw([[maybe_unused]] int Width, [[maybe_unused]] int Height, [[maybe_unused]] int Layers, [[maybe_unused]] int Format, [[maybe_unused]] const void *pData, [[maybe_unused]] int StoreFormat, [[maybe_unused]] int Flags) override { return CreateTextureHandle(0); };
 	virtual int LoadTextureRawSub([[maybe_unused]] IGraphics::CTextureHandle TextureID, [[maybe_unused]] int x, [[maybe_unused]] int y, [[maybe_unused]] int z, [[maybe_unused]] int Width, [[maybe_unused]] int Height, [[maybe_unused]] int Format, [[maybe_unused]] const void *pData) override { return 0; };
+	virtual void GenerateMipmaps([[maybe_unused]] IGraphics::CTextureHandle Texture) override {};
 
 	// simple uncompressed RGBA loaders
 	virtual IGraphics::CTextureHandle LoadTexture([[maybe_unused]] const char *pFilename, [[maybe_unused]] int StorageType, [[maybe_unused]] int StoreFormat, [[maybe_unused]] int Flags) override { return CreateTextureHandle(0); };

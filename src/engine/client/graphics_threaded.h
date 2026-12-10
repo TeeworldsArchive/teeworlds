@@ -85,6 +85,7 @@ public:
 		CMD_TEXTURE_CREATE,
 		CMD_TEXTURE_DESTROY,
 		CMD_TEXTURE_UPDATE,
+		CMD_TEXTURE_GENERATE_MIPMAPS,
 
 		// rendering
 		CMD_CLEAR,
@@ -290,6 +291,13 @@ public:
 		CTextureDestroyCommand() : CCommand(CMD_TEXTURE_DESTROY) {}
 
 		// texture information
+		int m_Slot;
+	};
+
+	struct CTextureGenerateMipmapsCommand : public CCommand
+	{
+		CTextureGenerateMipmapsCommand() : CCommand(CMD_TEXTURE_GENERATE_MIPMAPS) {}
+
 		int m_Slot;
 	};
 
@@ -513,6 +521,7 @@ public:
 	virtual int UnloadTexture(IGraphics::CTextureHandle *pIndex) override;
 	virtual IGraphics::CTextureHandle LoadTextureRaw(int Width, int Height, int Layers, int Format, const void *pData, int StoreFormat, int Flags) override;
 	virtual int LoadTextureRawSub(IGraphics::CTextureHandle TextureID, int x, int y, int z, int Width, int Height, int Format, const void *pData) override;
+	virtual void GenerateMipmaps(IGraphics::CTextureHandle Texture) override;
 
 	virtual bool TilemapShaderEnabled() const override;
 	virtual void RenderTilemapTexture(CTextureHandle TileData, int Layer, int Width, int Height, int PassMode, bool ColorOpaque, const vec4 &Color) override;

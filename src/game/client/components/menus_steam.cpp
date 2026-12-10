@@ -68,6 +68,7 @@ static void RenderSteamFriendAvatar(CGameClient *pClient, CSteamFriends *pSteamF
 	pGraphics->TextureSet(pAvatar->Texture());
 	pGraphics->WrapClamp();
 	pGraphics->QuadsBegin();
+	pGraphics->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, pAvatar->TextureLayer());
 	pGraphics->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	IGraphics::CQuadItem QuadItem(Center.x - pAvatar->Width() * Scale / 2.0f, Center.y - pAvatar->Height() * Scale / 2.0f,
 		pAvatar->Width() * Scale, pAvatar->Height() * Scale);

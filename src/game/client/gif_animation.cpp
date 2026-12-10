@@ -623,6 +623,7 @@ CGifAnimation::CGifAnimation(CGifDecoder *pDecoder)
 	m_pDecoder = pDecoder;
 	m_Width = 0;
 	m_Height = 0;
+	m_TextureLayers = 0;
 	m_CurrentFrame = -1;
 	m_DecodedFrame = -1;
 	m_bAnimated = false;
@@ -640,12 +641,9 @@ void CGifAnimation::Reset(IGraphics *pGraphics)
 	if(m_pDecoder)
 		m_pDecoder->Stop(this);
 
-	for(int i = 0; i < m_lTextures.size(); i++)
-	{
-		if(m_lTextures[i].IsValid())
-			pGraphics->UnloadTexture(&m_lTextures[i]);
-	}
-	m_lTextures.clear();
+	if(m_Texture.IsValid())
+		pGraphics->UnloadTexture(&m_Texture);
+	m_TextureLayers = 0;
 	m_lDelaysMs.clear();
 	m_lFrameIndices.clear();
 
@@ -659,11 +657,25 @@ void CGifAnimation::Reset(IGraphics *pGraphics)
 
 void CGifAnimation::UploadTexture(IGraphics *pGraphics, int Frame, int DelayMs, const unsigned char *pData)
 {
-	const int Slot = Frame % GIF_TEXTURE_RING;
-	if(m_lTextures[Slot].IsValid())
-		pGraphics->UnloadTexture(&m_lTextures[Slot]);
+	if(m_TextureLayers <= 0)
+		return;
+	const int Slot = Frame % m_TextureLayers;
+	if(!m_Texture.IsValid())
+	{
+		// frames are streamed, so the ring is allocated once and only its layers change
+		const size_t LayerSize = (size_t) m_Width * m_Height * CImageInfo::GetPixelSize(CImageInfo::FORMAT_RGBA);
+		unsigned char *pZero = (unsigned char *) mem_alloc(LayerSize * m_TextureLayers);
+		if(!pZero)
+			return;
+		mem_zero(pZero, LayerSize * m_TextureLayers);
+		m_Texture = pGraphics->LoadTextureRaw(m_Width, m_Height, m_TextureLayers, CImageInfo::FORMAT_RGBA, pZero, CImageInfo::FORMAT_RGBA, 0);
+		mem_free(pZero);
+		if(!m_Texture.IsValid())
+			return;
+	}
 
-	m_lTextures[Slot] = pGraphics->LoadTextureRaw(m_Width, m_Height, 1, CImageInfo::FORMAT_RGBA, pData, CImageInfo::FORMAT_RGBA, 0);
+	pGraphics->LoadTextureRawSub(m_Texture, 0, 0, Slot, m_Width, m_Height, CImageInfo::FORMAT_RGBA, pData);
+	pGraphics->GenerateMipmaps(m_Texture);
 	m_lDelaysMs[Slot] = DelayMs;
 	m_lFrameIndices[Slot] = Frame;
 }
@@ -705,9 +717,10 @@ bool CGifAnimation::LoadRGBA(IGraphics *pGraphics, int Width, int Height, const 
 
 	m_Width = Width;
 	m_Height = Height;
+	// a still avatar only needs its single frame, not the whole ring
+	m_TextureLayers = 1;
 	for(int i = 0; i < GIF_TEXTURE_RING; i++)
 	{
-		m_lTextures.add(IGraphics::CTextureHandle());
 		m_lDelaysMs.add(1000);
 		m_lFrameIndices.add(-1);
 	}
@@ -715,7 +728,7 @@ bool CGifAnimation::LoadRGBA(IGraphics *pGraphics, int Width, int Height, const 
 	UploadTexture(pGraphics, 0, 1000, pData);
 	m_CurrentFrame = 0;
 	m_DecodedFrame = 0;
-	return m_lTextures[0].IsValid();
+	return m_Texture.IsValid();
 }
 
 bool CGifAnimation::LoadGIF(IGraphics *pGraphics, [[maybe_unused]] const unsigned char *pData, [[maybe_unused]] int DataSize)
@@ -736,9 +749,9 @@ bool CGifAnimation::LoadGIF(IGraphics *pGraphics, [[maybe_unused]] const unsigne
 
 	m_Width = pStream->Width();
 	m_Height = pStream->Height();
+	m_TextureLayers = GIF_TEXTURE_RING;
 	for(int i = 0; i < GIF_TEXTURE_RING; i++)
 	{
-		m_lTextures.add(IGraphics::CTextureHandle());
 		m_lDelaysMs.add(100);
 		m_lFrameIndices.add(-1);
 	}
@@ -764,7 +777,7 @@ bool CGifAnimation::LoadGIF(IGraphics *pGraphics, [[maybe_unused]] const unsigne
 		m_pDecoder->Start(this, pStream, m_Width, m_Height, 1);
 	else
 		delete pStream;
-	return true;
+	return m_Texture.IsValid();
 #else
 	return false;
 #endif
@@ -774,7 +787,7 @@ void CGifAnimation::Update([[maybe_unused]] IGraphics *pGraphics, float Seconds)
 {
 	UploadDecodedFrames(pGraphics);
 
-	if(!m_bAnimated || !m_lTextures.size() || m_CurrentFrame < 0)
+	if(!m_bAnimated || !m_Texture.IsValid() || m_CurrentFrame < 0)
 		return;
 
 	m_FrameTime += Seconds * 1000.0f;
@@ -801,11 +814,18 @@ void CGifAnimation::Update([[maybe_unused]] IGraphics *pGraphics, float Seconds)
 
 IGraphics::CTextureHandle CGifAnimation::Texture() const
 {
-	if(m_CurrentFrame < 0 || !m_lTextures.size())
+	if(m_CurrentFrame < 0 || m_TextureLayers <= 0 || !m_Texture.IsValid())
 		return IGraphics::CTextureHandle();
 
-	const int Slot = m_CurrentFrame % GIF_TEXTURE_RING;
+	const int Slot = m_CurrentFrame % m_TextureLayers;
 	if(m_lFrameIndices[Slot] != m_CurrentFrame)
 		return IGraphics::CTextureHandle();
-	return m_lTextures[Slot];
+	return m_Texture;
+}
+
+int CGifAnimation::TextureLayer() const
+{
+	if(m_CurrentFrame < 0 || m_TextureLayers <= 0)
+		return 0;
+	return m_CurrentFrame % m_TextureLayers;
 }
