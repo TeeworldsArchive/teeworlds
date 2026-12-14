@@ -1699,6 +1699,8 @@ if(CLIENT)
     render.cpp
     render.h
     render_map.cpp
+    texture_array.cpp
+    texture_array.h
     ui.cpp
     ui.h
     ui_listbox.cpp
