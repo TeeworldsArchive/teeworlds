@@ -641,8 +641,7 @@ void CGifAnimation::Reset(IGraphics *pGraphics)
 	if(m_pDecoder)
 		m_pDecoder->Stop(this);
 
-	if(m_Texture.IsValid())
-		pGraphics->UnloadTexture(&m_Texture);
+	m_Texture.Unload(pGraphics);
 	m_TextureLayers = 0;
 	m_lDelaysMs.clear();
 	m_lFrameIndices.clear();
@@ -668,14 +667,13 @@ void CGifAnimation::UploadTexture(IGraphics *pGraphics, int Frame, int DelayMs, 
 		if(!pZero)
 			return;
 		mem_zero(pZero, LayerSize * m_TextureLayers);
-		m_Texture = pGraphics->LoadTextureRaw(m_Width, m_Height, m_TextureLayers, CImageInfo::FORMAT_RGBA, pZero, CImageInfo::FORMAT_RGBA, 0);
+		m_Texture.Create(pGraphics, m_Width, m_Height, m_TextureLayers, CImageInfo::FORMAT_RGBA, pZero);
 		mem_free(pZero);
 		if(!m_Texture.IsValid())
 			return;
 	}
 
-	pGraphics->LoadTextureRawSub(m_Texture, 0, 0, Slot, m_Width, m_Height, CImageInfo::FORMAT_RGBA, pData);
-	pGraphics->GenerateMipmaps(m_Texture);
+	m_Texture.UploadLayer(pGraphics, Slot, pData);
 	m_lDelaysMs[Slot] = DelayMs;
 	m_lFrameIndices[Slot] = Frame;
 }
@@ -820,7 +818,7 @@ IGraphics::CTextureHandle CGifAnimation::Texture() const
 	const int Slot = m_CurrentFrame % m_TextureLayers;
 	if(m_lFrameIndices[Slot] != m_CurrentFrame)
 		return IGraphics::CTextureHandle();
-	return m_Texture;
+	return m_Texture.Texture();
 }
 
 int CGifAnimation::TextureLayer() const

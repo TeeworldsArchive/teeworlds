@@ -9,6 +9,7 @@
 #include <base/tl/array.h>
 
 #include <engine/graphics.h>
+#include "texture_array.h"
 
 class CGifAnimation;
 class CGifFrame;
@@ -99,7 +100,7 @@ private:
 	CGifDecoder *m_pDecoder;
 
 	// one 2D array with a layer per ring slot
-	IGraphics::CTextureHandle m_Texture;
+	CTextureArray m_Texture;
 	int m_TextureLayers;
 	array<int> m_lDelaysMs;
 	// absolute frame each slot holds, -1 while unused; the frame number keeps

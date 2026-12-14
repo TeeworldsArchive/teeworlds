@@ -7,6 +7,7 @@
 #include <base/tl/sorted_array.h>
 #include <base/vmath.h>
 #include <game/client/component.h>
+#include <game/client/texture_array.h>
 
 class CCountryFlags : public CComponent
 {
@@ -39,18 +40,14 @@ private:
 		CODE_UB = 999,
 		CODE_RANGE = CODE_UB - CODE_LB + 1,
 
-		// all flags share one size; larger custom sets are split into chunks
-		FLAG_WIDTH = 128,
-		FLAG_HEIGHT = 64,
+		// flags are grouped by size and split into texture arrays of this many layers
 		FLAGS_PER_TEXTURE = 128,
 	};
 	sorted_array<CCountryFlag> m_aCountryFlags;
-	array<IGraphics::CTextureHandle> m_lTextureArrays;
+	array<CTextureArray> m_lTextureArrays;
 	int m_CodeIndexLUT[CODE_RANGE];
 
 	void LoadCountryflagsIndexfile();
 	void UnloadTextures();
-	int AddTexture(int Width, int Height, const void *pData, int Layers);
-	void FlushTexture(const unsigned char *pData, int Layers, array<int> &PendingFlags);
 };
 #endif

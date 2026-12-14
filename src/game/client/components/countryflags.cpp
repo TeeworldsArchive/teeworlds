@@ -16,32 +16,8 @@
 void CCountryFlags::UnloadTextures()
 {
 	for(int i = 0; i < m_lTextureArrays.size(); i++)
-	{
-		if(m_lTextureArrays[i].IsValid())
-			Graphics()->UnloadTexture(&m_lTextureArrays[i]);
-	}
+		m_lTextureArrays[i].Unload(Graphics());
 	m_lTextureArrays.clear();
-}
-
-int CCountryFlags::AddTexture(int Width, int Height, const void *pData, int Layers)
-{
-	IGraphics::CTextureHandle Texture = Graphics()->LoadTextureRaw(Width, Height, Layers, CImageInfo::FORMAT_RGBA, pData, CImageInfo::FORMAT_RGBA, 0);
-	m_lTextureArrays.add(Texture);
-	return m_lTextureArrays.size() - 1;
-}
-
-void CCountryFlags::FlushTexture(const unsigned char *pData, int Layers, array<int> &PendingFlags)
-{
-	if(Layers <= 0)
-		return;
-
-	const int TextureIndex = AddTexture(FLAG_WIDTH, FLAG_HEIGHT, pData, Layers);
-	for(int i = 0; i < PendingFlags.size(); i++)
-	{
-		m_aCountryFlags[PendingFlags[i]].m_TextureIndex = TextureIndex;
-		m_aCountryFlags[PendingFlags[i]].m_Layer = i;
-	}
-	PendingFlags.clear();
 }
 
 void CCountryFlags::LoadCountryflagsIndexfile()
@@ -56,15 +32,8 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 
 	// extract data
 	const json_value &rInit = (*pJsonData)["country codes"];
-	const size_t LayerSize = (size_t) FLAG_WIDTH * FLAG_HEIGHT * CImageInfo::GetPixelSize(CImageInfo::FORMAT_RGBA);
-	unsigned char *pLayerData = (unsigned char *) mem_alloc(LayerSize * FLAGS_PER_TEXTURE);
-	if(!pLayerData)
-	{
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "countryflags", "failed to allocate the flag texture buffer");
-		return;
-	}
-	int NumLayers = 0;
-	array<int> PendingFlags;
+	CTextureArrayPacker Packer;
+	array<void *> PendingData;
 
 	if(rInit.type == json_object)
 	{
@@ -143,25 +112,9 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 							continue;
 						}
 
-						if(Info.m_Width == FLAG_WIDTH && Info.m_Height == FLAG_HEIGHT)
-						{
-							mem_copy(pLayerData + (size_t) NumLayers * LayerSize, pData, LayerSize);
-							PendingFlags.add(m_aCountryFlags.size());
-							m_aCountryFlags.add_unsorted(CountryFlag);
-							NumLayers++;
-							if(NumLayers == FLAGS_PER_TEXTURE)
-							{
-								FlushTexture(pLayerData, NumLayers, PendingFlags);
-								NumLayers = 0;
-							}
-						}
-						else
-						{
-							// custom flags with another size keep their own texture
-							CountryFlag.m_TextureIndex = AddTexture(Info.m_Width, Info.m_Height, pData, 1);
-							m_aCountryFlags.add_unsorted(CountryFlag);
-						}
-						mem_free(pData);
+						CountryFlag.m_TextureIndex = Packer.Add(Info.m_Width, Info.m_Height, CImageInfo::FORMAT_RGBA, pData);
+						m_aCountryFlags.add_unsorted(CountryFlag);
+						PendingData.add(pData);
 					}
 					else
 						m_aCountryFlags.add_unsorted(CountryFlag);
@@ -177,8 +130,24 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 		}
 	}
 
-	FlushTexture(pLayerData, NumLayers, PendingFlags);
-	mem_free(pLayerData);
+	array<CTextureArrayPacker::CPlacement> Placements;
+	Packer.Pack(Graphics(), FLAGS_PER_TEXTURE, &m_lTextureArrays, &Placements);
+	for(int i = 0; i < m_aCountryFlags.size(); i++)
+	{
+		CCountryFlag &Flag = m_aCountryFlags[i];
+		if(Flag.m_TextureIndex < 0 || Flag.m_TextureIndex >= Placements.size())
+			continue;
+		const CTextureArrayPacker::CPlacement &Placement = Placements[Flag.m_TextureIndex];
+		if(Placement.IsValid())
+		{
+			Flag.m_TextureIndex = Placement.m_Array;
+			Flag.m_Layer = Placement.m_Layer;
+		}
+		else
+			Flag.m_TextureIndex = -1;
+	}
+	for(int i = 0; i < PendingData.size(); i++)
+		mem_free(PendingData[i]);
 
 	// clean up
 	m_aCountryFlags.sort_range();
@@ -253,7 +222,7 @@ IGraphics::CTextureHandle CCountryFlags::Texture(int TextureIndex) const
 {
 	if(TextureIndex < 0 || TextureIndex >= m_lTextureArrays.size())
 		return IGraphics::CTextureHandle();
-	return m_lTextureArrays[TextureIndex];
+	return m_lTextureArrays[TextureIndex].Texture();
 }
 
 void CCountryFlags::Render(int CountryCode, const vec4 *pColor, float x, float y, float w, float h, bool AllowBlocked)
@@ -263,7 +232,7 @@ void CCountryFlags::Render(int CountryCode, const vec4 *pColor, float x, float y
 		pFlag = GetByCountryCode(-1);
 	if(pFlag->m_TextureIndex >= 0 && pFlag->m_TextureIndex < m_lTextureArrays.size() && m_lTextureArrays[pFlag->m_TextureIndex].IsValid())
 	{
-		Graphics()->TextureSet(m_lTextureArrays[pFlag->m_TextureIndex]);
+		Graphics()->TextureSet(m_lTextureArrays[pFlag->m_TextureIndex].Texture());
 		Graphics()->QuadsBegin();
 		Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f, pFlag->m_Layer);
 		Graphics()->SetColor(pColor->r * pColor->a, pColor->g * pColor->a, pColor->b * pColor->a, pColor->a);
