@@ -1929,6 +1929,7 @@ if(GTEST_FOUND OR DOWNLOAD_GTEST)
     aio.cpp
     bytes_be.cpp
     compression.cpp
+    config.cpp
     datafile.cpp
     fs.cpp
     git_revision.cpp

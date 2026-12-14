@@ -24,5 +24,6 @@ public:
 };
 
 extern IConfigManager *CreateConfigManager();
+void EscapeParam(char *pDst, const char *pSrc, int size);
 
 #endif

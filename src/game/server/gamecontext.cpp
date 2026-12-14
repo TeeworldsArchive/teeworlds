@@ -1689,8 +1689,12 @@ void CGameContext::ConSaveMapRotation(IConsole::IResult *pResult, void *pUserDat
 		NumGroups++;
 		for(CMapRotationGroup::CEntry *pEntry = r.front().m_pGroup->m_pFirst; pEntry; pEntry = pEntry->m_pNext)
 		{
-			char aLine[512];
-			str_format(aLine, sizeof(aLine), "add_map \"%s\" \"%s\"\n", r.front().m_pGroup->m_pGroupName, pEntry->m_pMapName);
+			char aGroup[256];
+			char aMap[256];
+			EscapeParam(aGroup, r.front().m_pGroup->m_pGroupName, sizeof(aGroup));
+			EscapeParam(aMap, pEntry->m_pMapName, sizeof(aMap));
+			char aLine[600];
+			str_format(aLine, sizeof(aLine), "add_map \"%s\" \"%s\"\n", aGroup, aMap);
 			io_write(File, aLine, str_length(aLine));
 			NumMaps++;
 		}
