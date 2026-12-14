@@ -1,6 +1,4 @@
-/* (c) Magnus Auvinen. See license.txt in the root of the distribution for more information. */
-/* (c) Teeworlds Archive Project Contributors.                                               */
-/* This is a modified version of Teeworlds - see license.txt for details.                    */
+/* (c) Teeworlds Archive Project Contributors. See license.txt. */
 #include <base/system/mem.h>
 
 #include "texture_array.h"
