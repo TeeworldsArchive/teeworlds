@@ -950,6 +950,7 @@ void CMenus::FinalizeMenuImages()
 	m_lMenuImageTextures.clear();
 
 	CTextureArrayPacker Packer;
+	// Images of different sizes are split into separate arrays by the packer.
 	for(int i = 0; i < m_lMenuImages.size(); i++)
 	{
 		CMenuImage &Image = m_lMenuImages[i];

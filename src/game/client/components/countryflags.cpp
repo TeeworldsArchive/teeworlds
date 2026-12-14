@@ -113,6 +113,7 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 						}
 
 						CountryFlag.m_TextureIndex = Packer.Add(Info.m_Width, Info.m_Height, CImageInfo::FORMAT_RGBA, pData);
+						// Keep the decoded pixels alive until all flags are packed.
 						m_aCountryFlags.add_unsorted(CountryFlag);
 						PendingData.add(pData);
 					}
@@ -131,6 +132,7 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 	}
 
 	array<CTextureArrayPacker::CPlacement> Placements;
+	// Pack flags by size and link every flag to its final array and layer.
 	Packer.Pack(Graphics(), FLAGS_PER_TEXTURE, &m_lTextureArrays, &Placements);
 	for(int i = 0; i < m_aCountryFlags.size(); i++)
 	{

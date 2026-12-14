@@ -394,6 +394,7 @@ int CMenus::DemolistFetchCallback(const CFsFileInfo *pFileInfo, int IsDir, int S
 		Item.m_Date = pFileInfo->m_TimeModified;
 		Item.m_Size = (int64)pFileInfo->m_Size;
 
+		// Use a cached header while the demo file metadata is unchanged.
 		CDemoHeaderCacheEntry Key;
 		str_copy(Key.m_aFolder, pSelf->m_aCurrentDemoFolder, sizeof(Key.m_aFolder));
 		str_copy(Key.m_aFilename, pName, sizeof(Key.m_aFilename));
@@ -423,6 +424,7 @@ void CMenus::DemolistPopulate()
 	Storage()->ListDirectoryFileInfo(m_DemolistStorageType, m_aCurrentDemoFolder, DemolistFetchCallback, this);
 	m_lDemos.sort_range_by(CDemoComparator(
 		Config()->m_BrDemoSort, Config()->m_BrDemoSortOrder));
+	// Resolve cached headers through the shared map index.
 	for(int i = 0; i < m_lDemos.size(); i++)
 	{
 		CDemoItem &Item = m_lDemos[i];
@@ -439,6 +441,7 @@ void CMenus::DemolistOnUpdate(bool Reset)
 	m_DemolistSelectedIsDir = m_DemolistSelectedIndex < 0 ? false : m_lDemos[m_DemolistSelectedIndex].m_IsDir;
 }
 
+// State for recursively collecting map files before any hashing.
 struct CDemoMapScanData
 {
 	CMenus *m_pSelf;
@@ -480,6 +483,7 @@ void CMenus::BuildDemoMapIndex()
 {
 	m_lDemoMapFiles.clear();
 	m_DemoMapFilesLoaded = true;
+	// Scan both map sources so later checks only hash matching files.
 	const char *paDirs[] = {"maps", "downloadedmaps"};
 	for(unsigned i = 0; i < sizeof(paDirs) / sizeof(paDirs[0]); i++)
 	{
@@ -512,6 +516,7 @@ bool CMenus::DemoMapAvailable(const CDemoHeader &Info)
 		if(!NameMatches)
 			continue;
 
+		// Hash each map file at most once per index.
 		if(!Entry.m_Hashed)
 		{
 			Entry.m_Hashed = true;
@@ -534,6 +539,7 @@ bool CMenus::FetchHeader(CDemoItem *pItem)
 		pItem->m_MapStatus = pItem->m_Valid && DemoMapAvailable(pItem->m_Info) ? 1 : 0;
 		pItem->m_InfosLoaded = true;
 
+		// Store the header so reopening the folder skips the file read.
 		CDemoHeaderCacheEntry Entry;
 		str_copy(Entry.m_aFolder, m_aCurrentDemoFolder, sizeof(Entry.m_aFolder));
 		str_copy(Entry.m_aFilename, pItem->m_aFilename, sizeof(Entry.m_aFilename));
@@ -892,6 +898,7 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	{
 		if(m_DemolistSelectedIndex >= 0)
 			str_copy(m_aDemolistPreviousSelection, m_lDemos[m_DemolistSelectedIndex].m_aFilename, sizeof(m_aDemolistPreviousSelection));
+		// Drop the map index so newly downloaded maps are seen.
 		m_DemoMapFilesLoaded = false;
 		DemolistPopulate();
 		DemolistOnUpdate(false);
@@ -901,6 +908,7 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	BottomView.VSplitLeft(ButtonWidth, &Button, &BottomView);
 	static CButtonContainer s_FetchButton;
 	char aFetchLabel[128];
+	// The fetch button shows progress and cancels while a fetch is running.
 	if(m_DemolistFetching && m_lDemos.size() > 0)
 		str_format(aFetchLabel, sizeof(aFetchLabel), "%s %d/%d", Localize("Fetch Info"), m_DemolistFetchIndex, m_lDemos.size());
 	else

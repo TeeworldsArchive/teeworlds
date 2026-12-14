@@ -678,6 +678,7 @@ void CMenus::FinalizeThemeIcons()
 	m_lThemeIconTextures.clear();
 
 	CTextureArrayPacker Packer;
+	// Icons of different sizes are split into separate arrays by the packer.
 	for(int i = 0; i < m_lThemeIconData.size(); i++)
 	{
 		CThemeIconData &Data = m_lThemeIconData[i];

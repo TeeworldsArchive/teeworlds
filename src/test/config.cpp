@@ -3,6 +3,7 @@
 
 #include <engine/config.h>
 
+// Quotes and backslashes must survive being written to a config file.
 TEST(Config, EscapeParam)
 {
 	char aBuf[64];

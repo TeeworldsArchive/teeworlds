@@ -181,6 +181,7 @@ private:
 		IGraphics::CTextureHandle m_GreyTexture;
 		int m_OrgLayer;
 		int m_GreyLayer;
+		// Index into m_lMenuImageData.
 		int m_DataIndex;
 	};
 	array<CMenuImage> m_lMenuImages;
@@ -192,6 +193,7 @@ private:
 		int m_Format;
 		void *m_pOrgData;
 		void *m_pGreyData;
+		// Packer image indices for the original and grey layers.
 		int m_OrgImage;
 		int m_GreyImage;
 	};
@@ -225,6 +227,7 @@ private:
 		int m_Height;
 		int m_Format;
 		void *m_pData;
+		// Packer image index of this icon.
 		int m_ImageIndex;
 	};
 	array<CThemeIconData> m_lThemeIconData;
@@ -421,6 +424,7 @@ private:
 	};
 
 	sorted_array<CDemoItem> m_lDemos;
+	// Demo headers are cached by storage, folder and filename while the file metadata matches.
 	struct CDemoHeaderCacheEntry
 	{
 		char m_aFolder[IO_MAX_PATH_LENGTH];
@@ -460,6 +464,7 @@ private:
 		CDemoMapFile() : m_StorageType(0), m_Hashed(false), m_HashValid(false), m_Crc(0), m_Size(0) {}
 	};
 	array<CDemoMapFile> m_lDemoMapFiles;
+	// The map index is rebuilt on refresh so newly downloaded maps are picked up.
 	bool m_DemoMapFilesLoaded;
 	char m_aCurrentDemoFolder[IO_MAX_PATH_LENGTH];
 	CLineInputBuffered<static_cast<int>(IO_MAX_PATH_LENGTH)> m_DemoNameInput;

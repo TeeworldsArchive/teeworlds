@@ -1481,6 +1481,7 @@ void CGameContext::ConVote(IConsole::IResult *pResult, void *pUserData)
 	pSelf->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", aBuf);
 }
 
+// Reject names that would break or extend saved config lines.
 static bool MapRotationNameValid(const char *pName)
 {
 	const int Length = str_length(pName);
@@ -1691,6 +1692,7 @@ void CGameContext::ConSaveMapRotation(IConsole::IResult *pResult, void *pUserDat
 		{
 			char aGroup[256];
 			char aMap[256];
+			// Escape quotes and backslashes so the saved commands reload unchanged.
 			EscapeParam(aGroup, r.front().m_pGroup->m_pGroupName, sizeof(aGroup));
 			EscapeParam(aMap, pEntry->m_pMapName, sizeof(aMap));
 			char aLine[600];

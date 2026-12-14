@@ -66,6 +66,7 @@ bool CTextureArrayPacker::Pack(IGraphics *pGraphics, int MaxLayers, array<CTextu
 {
 	pArrays->clear();
 	pPlacements->clear();
+	// Placements stay aligned with image indices even when packing fails.
 	for(int i = 0; i < m_lImages.size(); i++)
 		pPlacements->add(CPlacement());
 	if(MaxLayers <= 0)
@@ -83,6 +84,7 @@ bool CTextureArrayPacker::Pack(IGraphics *pGraphics, int MaxLayers, array<CTextu
 			AllValid = false;
 			continue;
 		}
+		// Only images with identical size and format share a texture array.
 		array<int> lGroup;
 		for(int j = i; j < m_lImages.size(); j++)
 		{
@@ -91,10 +93,12 @@ bool CTextureArrayPacker::Pack(IGraphics *pGraphics, int MaxLayers, array<CTextu
 				lGroup.add(j);
 		}
 		const size_t LayerSize = (size_t) First.m_Width * First.m_Height * PixelSize;
+		// Split oversized groups so every array stays within MaxLayers.
 		for(int ChunkStart = 0; ChunkStart < lGroup.size(); ChunkStart += MaxLayers)
 		{
 			const int NumLayers = minimum(MaxLayers, lGroup.size() - ChunkStart);
 			unsigned char *pData = (unsigned char *) mem_alloc(LayerSize * NumLayers);
+			// A failed upload leaves the placement invalid instead of dropping the image.
 			if(!pData)
 			{
 				for(int Layer = 0; Layer < NumLayers; Layer++)

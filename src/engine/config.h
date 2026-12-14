@@ -24,6 +24,7 @@ public:
 };
 
 extern IConfigManager *CreateConfigManager();
+// Escapes quotes and backslashes for a quoted console parameter.
 extern void EscapeParam(char *pDst, const char *pSrc, int size);
 
 #endif
