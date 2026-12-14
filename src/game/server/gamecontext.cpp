@@ -1481,9 +1481,25 @@ void CGameContext::ConVote(IConsole::IResult *pResult, void *pUserData)
 	pSelf->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", aBuf);
 }
 
+static bool MapRotationNameValid(const char *pName)
+{
+	const int Length = str_length(pName);
+	if(Length == 0 || Length >= 128)
+		return false;
+	for(int i = 0; i < Length; i++)
+		if((unsigned char)pName[i] < 0x20)
+			return false;
+	return true;
+}
+
 void CGameContext::ConAddMap(IConsole::IResult *pResult, void *pUserData)
 {
 	CGameContext *pSelf = (CGameContext *) pUserData;
+	if(!MapRotationNameValid(pResult->GetString(0)) || !MapRotationNameValid(pResult->GetString(1)))
+	{
+		pSelf->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "maprotation", "invalid map rotation name");
+		return;
+	}
 
 	unsigned GroupHash = str_quickhash(pResult->GetString(0));
 
