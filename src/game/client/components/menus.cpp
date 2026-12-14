@@ -103,6 +103,7 @@ CMenus::CMenus()
 	str_copy(m_aCurrentDemoFolder, "demos", sizeof(m_aCurrentDemoFolder));
 	m_DemolistFetching = false;
 	m_DemolistFetchIndex = 0;
+	m_DemoMapFilesLoaded = false;
 
 	m_ActiveListBox = ACTLB_NONE;
 

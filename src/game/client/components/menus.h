@@ -343,7 +343,7 @@ private:
 		int m_MapStatus; // -1 unknown, 0 missing, 1 available
 		CDemoHeader m_Info;
 
-		CDemoItem() : m_Size(0), m_InfosLoaded(false), m_Valid(false), m_MapStatus(-1) {}
+		CDemoItem() : m_Date(0), m_Size(0), m_InfosLoaded(false), m_Valid(false), m_MapStatus(-1) {}
 
 		int GetMarkerCount() const
 		{
@@ -413,6 +413,46 @@ private:
 	};
 
 	sorted_array<CDemoItem> m_lDemos;
+	struct CDemoHeaderCacheEntry
+	{
+		char m_aFolder[IO_MAX_PATH_LENGTH];
+		char m_aFilename[128];
+		int m_StorageType;
+		time_t m_Date;
+		int64 m_Size;
+		bool m_Valid;
+		CDemoHeader m_Info;
+
+		CDemoHeaderCacheEntry() : m_StorageType(0), m_Date(0), m_Size(0), m_Valid(false) {}
+		bool operator<(const CDemoHeaderCacheEntry &Other) const
+		{
+			if(m_StorageType != Other.m_StorageType)
+				return m_StorageType < Other.m_StorageType;
+			const int FolderCmp = str_comp(m_aFolder, Other.m_aFolder);
+			if(FolderCmp != 0)
+				return FolderCmp < 0;
+			return str_comp(m_aFilename, Other.m_aFilename) < 0;
+		}
+		bool operator==(const CDemoHeaderCacheEntry &Other) const
+		{
+			return m_StorageType == Other.m_StorageType && str_comp(m_aFolder, Other.m_aFolder) == 0 && str_comp(m_aFilename, Other.m_aFilename) == 0;
+		}
+	};
+	sorted_array<CDemoHeaderCacheEntry> m_lDemoHeaderCache;
+	struct CDemoMapFile
+	{
+		char m_aName[128];
+		char m_aPath[IO_MAX_PATH_LENGTH];
+		int m_StorageType;
+		bool m_Hashed;
+		bool m_HashValid;
+		unsigned m_Crc;
+		unsigned m_Size;
+
+		CDemoMapFile() : m_StorageType(0), m_Hashed(false), m_HashValid(false), m_Crc(0), m_Size(0) {}
+	};
+	array<CDemoMapFile> m_lDemoMapFiles;
+	bool m_DemoMapFilesLoaded;
 	char m_aCurrentDemoFolder[IO_MAX_PATH_LENGTH];
 	CLineInputBuffered<static_cast<int>(IO_MAX_PATH_LENGTH)> m_DemoNameInput;
 	int m_DemolistSelectedIndex;
@@ -426,6 +466,9 @@ private:
 
 	void DemolistOnUpdate(bool Reset);
 	void DemolistPopulate();
+	void BuildDemoMapIndex();
+	bool DemoMapAvailable(const CDemoHeader &Info);
+	static int DemoMapFileScan(const char *pName, int IsDir, int StorageType, void *pUser);
 	static int DemolistFetchCallback(const CFsFileInfo *pFileInfo, int IsDir, int StorageType, void *pUser);
 
 	// friends

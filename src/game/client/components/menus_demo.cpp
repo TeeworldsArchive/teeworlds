@@ -3,6 +3,7 @@
 /* This is a modified version of Teeworlds - see license.txt for details.                    */
 
 #include <base/math.h>
+#include <base/tl/algorithm.h>
 
 #include <engine/demo.h>
 #include <engine/graphics.h>
@@ -392,6 +393,18 @@ int CMenus::DemolistFetchCallback(const CFsFileInfo *pFileInfo, int IsDir, int S
 		str_truncate(Item.m_aName, sizeof(Item.m_aName), pName, str_length(pName) - 5);
 		Item.m_Date = pFileInfo->m_TimeModified;
 		Item.m_Size = (int64)pFileInfo->m_Size;
+
+		CDemoHeaderCacheEntry Key;
+		str_copy(Key.m_aFolder, pSelf->m_aCurrentDemoFolder, sizeof(Key.m_aFolder));
+		str_copy(Key.m_aFilename, pName, sizeof(Key.m_aFilename));
+		Key.m_StorageType = StorageType;
+		sorted_array<CDemoHeaderCacheEntry>::range r = ::find_binary(pSelf->m_lDemoHeaderCache.all(), Key);
+		if(!r.empty() && r.front().m_Size == Item.m_Size && r.front().m_Date == Item.m_Date)
+		{
+			Item.m_InfosLoaded = true;
+			Item.m_Valid = r.front().m_Valid;
+			Item.m_Info = r.front().m_Info;
+		}
 	}
 	Item.m_IsDir = IsDir != 0;
 	Item.m_StorageType = StorageType;
@@ -410,6 +423,12 @@ void CMenus::DemolistPopulate()
 	Storage()->ListDirectoryFileInfo(m_DemolistStorageType, m_aCurrentDemoFolder, DemolistFetchCallback, this);
 	m_lDemos.sort_range_by(CDemoComparator(
 		Config()->m_BrDemoSort, Config()->m_BrDemoSortOrder));
+	for(int i = 0; i < m_lDemos.size(); i++)
+	{
+		CDemoItem &Item = m_lDemos[i];
+		if(!Item.m_IsDir && Item.m_InfosLoaded)
+			Item.m_MapStatus = Item.m_Valid && DemoMapAvailable(Item.m_Info) ? 1 : 0;
+	}
 }
 
 void CMenus::DemolistOnUpdate(bool Reset)
@@ -420,50 +439,89 @@ void CMenus::DemolistOnUpdate(bool Reset)
 	m_DemolistSelectedIsDir = m_DemolistSelectedIndex < 0 ? false : m_lDemos[m_DemolistSelectedIndex].m_IsDir;
 }
 
-struct CDemoMapCheckData
+struct CDemoMapScanData
 {
-	const char *m_pMapName;
-	unsigned m_Crc;
-	unsigned m_Size;
-	IStorage *m_pStorage;
-	bool m_Found;
+	CMenus *m_pSelf;
+	char m_aPath[IO_MAX_PATH_LENGTH];
+	int m_Depth;
 };
 
-static int DemoMapCheckCallback(const char *pFilename, int IsDir, int StorageType, void *pUser)
+int CMenus::DemoMapFileScan(const char *pName, int IsDir, int StorageType, void *pUser)
 {
-	CDemoMapCheckData *pData = static_cast<CDemoMapCheckData *>(pUser);
-	if(IsDir || !str_endswith(pFilename, ".map"))
+	CDemoMapScanData *pData = static_cast<CDemoMapScanData *>(pUser);
+	if(str_comp(pName, ".") == 0 || str_comp(pName, "..") == 0)
 		return 0;
-	const int NameLength = str_length(pData->m_pMapName);
-	if(str_startswith(pFilename, pData->m_pMapName) && pFilename[NameLength] == '_')
+
+	char aPath[IO_MAX_PATH_LENGTH];
+	str_format(aPath, sizeof(aPath), "%s/%s", pData->m_aPath, pName);
+	if(IsDir)
 	{
-		char aPath[IO_MAX_PATH_LENGTH];
-		str_format(aPath, sizeof(aPath), "downloadedmaps/%s", pFilename);
-		SHA256_DIGEST Sha256;
-		unsigned Crc = 0;
-		unsigned Size = 0;
-		if(pData->m_pStorage->GetHashAndSize(aPath, StorageType, &Sha256, &Crc, &Size) && Crc == pData->m_Crc && Size == pData->m_Size)
+		if(pData->m_Depth < 8)
 		{
-			pData->m_Found = true;
-			return 1;
+			CDemoMapScanData Sub = *pData;
+			str_copy(Sub.m_aPath, aPath, sizeof(Sub.m_aPath));
+			Sub.m_Depth++;
+			pData->m_pSelf->Storage()->ListDirectory(StorageType, aPath, DemoMapFileScan, &Sub);
 		}
+		return 0;
 	}
+	if(!str_endswith(pName, ".map"))
+		return 0;
+
+	CDemoMapFile Entry;
+	str_copy(Entry.m_aName, pName, sizeof(Entry.m_aName));
+	str_copy(Entry.m_aPath, aPath, sizeof(Entry.m_aPath));
+	Entry.m_StorageType = StorageType;
+	pData->m_pSelf->m_lDemoMapFiles.add(Entry);
 	return 0;
 }
 
-static bool DemoMapAvailable(const CDemoHeader &Info, IStorage *pStorage)
+void CMenus::BuildDemoMapIndex()
 {
+	m_lDemoMapFiles.clear();
+	m_DemoMapFilesLoaded = true;
+	const char *paDirs[] = {"maps", "downloadedmaps"};
+	for(unsigned i = 0; i < sizeof(paDirs) / sizeof(paDirs[0]); i++)
+	{
+		CDemoMapScanData Data;
+		Data.m_pSelf = this;
+		str_copy(Data.m_aPath, paDirs[i], sizeof(Data.m_aPath));
+		Data.m_Depth = 0;
+		Storage()->ListDirectory(IStorage::TYPE_ALL, paDirs[i], DemoMapFileScan, &Data);
+	}
+}
+
+bool CMenus::DemoMapAvailable(const CDemoHeader &Info)
+{
+	if(!m_DemoMapFilesLoaded)
+		BuildDemoMapIndex();
+
 	const unsigned Crc = bytes_be_to_uint(Info.m_aMapCrc);
 	const unsigned Size = bytes_be_to_uint(Info.m_aMapSize);
+	const int NameLength = str_length(Info.m_aMapName);
 	char aMapFile[128];
-	char aFound[IO_MAX_PATH_LENGTH];
 	str_format(aMapFile, sizeof(aMapFile), "%s.map", Info.m_aMapName);
-	if(pStorage->FindFile(aMapFile, "maps", IStorage::TYPE_ALL, aFound, sizeof(aFound), 0, Crc, Size))
-		return true;
+	for(int i = 0; i < m_lDemoMapFiles.size(); i++)
+	{
+		CDemoMapFile &Entry = m_lDemoMapFiles[i];
+		bool NameMatches = false;
+		if(str_startswith(Entry.m_aPath, "maps/"))
+			NameMatches = str_comp(Entry.m_aName, aMapFile) == 0;
+		else if(str_startswith(Entry.m_aPath, "downloadedmaps/"))
+			NameMatches = str_startswith(Entry.m_aName, Info.m_aMapName) && Entry.m_aName[NameLength] == '_';
+		if(!NameMatches)
+			continue;
 
-	CDemoMapCheckData Data = {Info.m_aMapName, Crc, Size, pStorage, false};
-	pStorage->ListDirectory(IStorage::TYPE_ALL, "downloadedmaps", DemoMapCheckCallback, &Data);
-	return Data.m_Found;
+		if(!Entry.m_Hashed)
+		{
+			Entry.m_Hashed = true;
+			SHA256_DIGEST Sha256;
+			Entry.m_HashValid = Storage()->GetHashAndSize(Entry.m_aPath, Entry.m_StorageType, &Sha256, &Entry.m_Crc, &Entry.m_Size);
+		}
+		if(Entry.m_HashValid && Entry.m_Crc == Crc && Entry.m_Size == Size)
+			return true;
+	}
+	return false;
 }
 
 bool CMenus::FetchHeader(CDemoItem *pItem)
@@ -473,8 +531,22 @@ bool CMenus::FetchHeader(CDemoItem *pItem)
 		char aBuffer[IO_MAX_PATH_LENGTH];
 		str_format(aBuffer, sizeof(aBuffer), "%s/%s", m_aCurrentDemoFolder, pItem->m_aFilename);
 		pItem->m_Valid = DemoPlayer()->GetDemoInfo(aBuffer, pItem->m_StorageType, &pItem->m_Info);
-		pItem->m_MapStatus = pItem->m_Valid && DemoMapAvailable(pItem->m_Info, Storage()) ? 1 : 0;
+		pItem->m_MapStatus = pItem->m_Valid && DemoMapAvailable(pItem->m_Info) ? 1 : 0;
 		pItem->m_InfosLoaded = true;
+
+		CDemoHeaderCacheEntry Entry;
+		str_copy(Entry.m_aFolder, m_aCurrentDemoFolder, sizeof(Entry.m_aFolder));
+		str_copy(Entry.m_aFilename, pItem->m_aFilename, sizeof(Entry.m_aFilename));
+		Entry.m_StorageType = pItem->m_StorageType;
+		Entry.m_Date = pItem->m_Date;
+		Entry.m_Size = pItem->m_Size;
+		Entry.m_Valid = pItem->m_Valid;
+		Entry.m_Info = pItem->m_Info;
+		sorted_array<CDemoHeaderCacheEntry>::range r = ::find_binary(m_lDemoHeaderCache.all(), Entry);
+		if(r.empty())
+			m_lDemoHeaderCache.add(Entry);
+		else
+			r.front() = Entry;
 	}
 	return pItem->m_Valid;
 }
@@ -820,6 +892,7 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	{
 		if(m_DemolistSelectedIndex >= 0)
 			str_copy(m_aDemolistPreviousSelection, m_lDemos[m_DemolistSelectedIndex].m_aFilename, sizeof(m_aDemolistPreviousSelection));
+		m_DemoMapFilesLoaded = false;
 		DemolistPopulate();
 		DemolistOnUpdate(false);
 	}
@@ -827,18 +900,25 @@ void CMenus::RenderDemoList(CUIRect MainView)
 	BottomView.VSplitLeft(Spacing, 0, &BottomView);
 	BottomView.VSplitLeft(ButtonWidth, &Button, &BottomView);
 	static CButtonContainer s_FetchButton;
-	char aFetchLabel[64];
+	char aFetchLabel[128];
 	if(m_DemolistFetching && m_lDemos.size() > 0)
-		str_format(aFetchLabel, sizeof(aFetchLabel), "%s %d%%", Localize("Fetch Info"), m_DemolistFetchIndex * 100 / m_lDemos.size());
+		str_format(aFetchLabel, sizeof(aFetchLabel), "%s %d/%d", Localize("Fetch Info"), m_DemolistFetchIndex, m_lDemos.size());
 	else
 		str_copy(aFetchLabel, Localize("Fetch Info"), sizeof(aFetchLabel));
-	if(DoButton_Menu(&s_FetchButton, aFetchLabel, 0, &Button) && !m_DemolistFetching)
+	if(DoButton_Menu(&s_FetchButton, aFetchLabel, m_DemolistFetching, &Button))
 	{
-		if(m_DemolistSelectedIndex >= 0)
-			str_copy(m_aDemolistPreviousSelection, m_lDemos[m_DemolistSelectedIndex].m_aFilename, sizeof(m_aDemolistPreviousSelection));
-		m_DemolistFetching = true;
-		m_DemolistFetchIndex = 0;
+		if(m_DemolistFetching)
+			m_DemolistFetching = false;
+		else
+		{
+			if(m_DemolistSelectedIndex >= 0)
+				str_copy(m_aDemolistPreviousSelection, m_lDemos[m_DemolistSelectedIndex].m_aFilename, sizeof(m_aDemolistPreviousSelection));
+			m_DemolistFetching = true;
+			m_DemolistFetchIndex = 0;
+		}
 	}
+	if(m_DemolistFetching)
+		UI()->DoTooltip(&s_FetchButton, &Button, Localize("Cancel"));
 
 	BottomView.VSplitLeft(Spacing, 0, &BottomView);
 	BottomView.VSplitLeft(ButtonWidth, &Button, &BottomView);
@@ -866,7 +946,7 @@ void CMenus::RenderDemoList(CUIRect MainView)
 				CDemoItem &Item = m_lDemos[m_DemolistSelectedIndex];
 				const bool Valid = FetchHeader(&Item);
 				if(Valid)
-					Item.m_MapStatus = DemoMapAvailable(Item.m_Info, Storage()) ? 1 : 0;
+					Item.m_MapStatus = DemoMapAvailable(Item.m_Info) ? 1 : 0;
 				if(!Valid)
 				{
 					PopupMessage(Localize("Error"), Localize("Unable to load the demo"), Localize("Ok"));
