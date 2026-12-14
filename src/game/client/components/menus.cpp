@@ -929,7 +929,9 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 	Data.m_Format = Info.m_Format;
 	Data.m_pOrgData = Info.m_pData;
 	Data.m_pGreyData = pGreyData;
-	pSelf->m_lMenuImageData.add(Data);
+	Data.m_OrgImage = -1;
+	Data.m_GreyImage = -1;
+	MenuImage.m_DataIndex = pSelf->m_lMenuImageData.add(Data);
 
 	// set menu image data
 	str_truncate(MenuImage.m_aName, sizeof(MenuImage.m_aName), pName, str_length(pName) - 4);
@@ -943,56 +945,39 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 
 void CMenus::FinalizeMenuImages()
 {
-	if(!m_lMenuImageData.size())
-		return;
+	for(int i = 0; i < m_lMenuImageTextures.size(); i++)
+		m_lMenuImageTextures[i].Unload(Graphics());
+	m_lMenuImageTextures.clear();
 
-	bool SameSize = true;
-	const CMenuImageData &First = m_lMenuImageData[0];
-	for(int i = 1; i < m_lMenuImageData.size(); i++)
+	CTextureArrayPacker Packer;
+	for(int i = 0; i < m_lMenuImages.size(); i++)
 	{
-		if(m_lMenuImageData[i].m_Width != First.m_Width || m_lMenuImageData[i].m_Height != First.m_Height || m_lMenuImageData[i].m_Format != First.m_Format)
-		{
-			SameSize = false;
-			break;
-		}
+		CMenuImage &Image = m_lMenuImages[i];
+		if(Image.m_DataIndex < 0 || Image.m_DataIndex >= m_lMenuImageData.size())
+			continue;
+		CMenuImageData &Data = m_lMenuImageData[Image.m_DataIndex];
+		Data.m_OrgImage = Packer.Add(Data.m_Width, Data.m_Height, Data.m_Format, Data.m_pOrgData);
+		Data.m_GreyImage = Packer.Add(Data.m_Width, Data.m_Height, Data.m_Format, Data.m_pGreyData);
 	}
-
-	bool Packed = false;
-	if(SameSize)
+	array<CTextureArrayPacker::CPlacement> Placements;
+	Packer.Pack(Graphics(), 128, &m_lMenuImageTextures, &Placements);
+	for(int i = 0; i < m_lMenuImages.size(); i++)
 	{
-		const int NumImages = m_lMenuImageData.size();
-		const size_t ImageSize = (size_t) First.m_Width * First.m_Height * CImageInfo::GetPixelSize(First.m_Format);
-		unsigned char *pData = (unsigned char *) mem_alloc(ImageSize * NumImages * 2);
-		if(pData)
+		CMenuImage &Image = m_lMenuImages[i];
+		if(Image.m_DataIndex < 0 || Image.m_DataIndex >= m_lMenuImageData.size())
+			continue;
+		const CMenuImageData &Data = m_lMenuImageData[Image.m_DataIndex];
+		if(Data.m_OrgImage >= 0 && Data.m_OrgImage < Placements.size() && Placements[Data.m_OrgImage].IsValid())
 		{
-			for(int i = 0; i < NumImages; i++)
-			{
-				mem_copy(pData + (size_t) (i * 2 + 0) * ImageSize, m_lMenuImageData[i].m_pOrgData, ImageSize);
-				mem_copy(pData + (size_t) (i * 2 + 1) * ImageSize, m_lMenuImageData[i].m_pGreyData, ImageSize);
-			}
-			IGraphics::CTextureHandle Texture = Graphics()->LoadTextureRaw(First.m_Width, First.m_Height, NumImages * 2, First.m_Format, pData, First.m_Format, 0);
-			mem_free(pData);
-			for(int i = 0; i < NumImages; i++)
-			{
-				m_lMenuImages[i].m_OrgTexture = Texture;
-				m_lMenuImages[i].m_GreyTexture = Texture;
-				m_lMenuImages[i].m_OrgLayer = i * 2 + 0;
-				m_lMenuImages[i].m_GreyLayer = i * 2 + 1;
-			}
-			Packed = true;
+			const CTextureArrayPacker::CPlacement &Placement = Placements[Data.m_OrgImage];
+			Image.m_OrgTexture = m_lMenuImageTextures[Placement.m_Array].Texture();
+			Image.m_OrgLayer = Placement.m_Layer;
 		}
-	}
-
-	// custom menu images may not share a size, keep them as separate textures
-	if(!Packed)
-	{
-		for(int i = 0; i < m_lMenuImageData.size(); i++)
+		if(Data.m_GreyImage >= 0 && Data.m_GreyImage < Placements.size() && Placements[Data.m_GreyImage].IsValid())
 		{
-			const CMenuImageData &Data = m_lMenuImageData[i];
-			m_lMenuImages[i].m_OrgTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pOrgData, Data.m_Format, 0);
-			m_lMenuImages[i].m_GreyTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pGreyData, Data.m_Format, 0);
-			m_lMenuImages[i].m_OrgLayer = 0;
-			m_lMenuImages[i].m_GreyLayer = 0;
+			const CTextureArrayPacker::CPlacement &Placement = Placements[Data.m_GreyImage];
+			Image.m_GreyTexture = m_lMenuImageTextures[Placement.m_Array].Texture();
+			Image.m_GreyLayer = Placement.m_Layer;
 		}
 	}
 
@@ -1076,6 +1061,9 @@ void CMenus::OnInit()
 	m_MousePos.y = Graphics()->ScreenHeight() / 2;
 
 	// load menu images
+	for(int i = 0; i < m_lMenuImageTextures.size(); i++)
+		m_lMenuImageTextures[i].Unload(Graphics());
+	m_lMenuImageTextures.clear();
 	for(int i = 0; i < m_lMenuImageData.size(); i++)
 	{
 		mem_free(m_lMenuImageData[i].m_pOrgData);

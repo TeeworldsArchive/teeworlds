@@ -673,51 +673,27 @@ int CMenus::ThemeIconScan(const char *pName, int IsDir, int DirType, void *pUser
 
 void CMenus::FinalizeThemeIcons()
 {
-	if(!m_lThemeIconData.size())
-		return;
+	for(int i = 0; i < m_lThemeIconTextures.size(); i++)
+		m_lThemeIconTextures[i].Unload(Graphics());
+	m_lThemeIconTextures.clear();
 
-	bool SameSize = true;
-	const CThemeIconData &First = m_lThemeIconData[0];
-	for(int i = 1; i < m_lThemeIconData.size(); i++)
+	CTextureArrayPacker Packer;
+	for(int i = 0; i < m_lThemeIconData.size(); i++)
 	{
-		if(m_lThemeIconData[i].m_Width != First.m_Width || m_lThemeIconData[i].m_Height != First.m_Height || m_lThemeIconData[i].m_Format != First.m_Format)
-		{
-			SameSize = false;
-			break;
-		}
+		CThemeIconData &Data = m_lThemeIconData[i];
+		Data.m_ImageIndex = Packer.Add(Data.m_Width, Data.m_Height, Data.m_Format, Data.m_pData);
 	}
-
-	bool Packed = false;
-	if(SameSize)
+	array<CTextureArrayPacker::CPlacement> Placements;
+	Packer.Pack(Graphics(), 128, &m_lThemeIconTextures, &Placements);
+	for(int i = 0; i < m_lThemeIconData.size(); i++)
 	{
-		const int Count = m_lThemeIconData.size();
-		const size_t ImageSize = (size_t) First.m_Width * First.m_Height * CImageInfo::GetPixelSize(First.m_Format);
-		unsigned char *pData = (unsigned char *) mem_alloc(ImageSize * Count);
-		if(pData)
-		{
-			for(int i = 0; i < Count; i++)
-				mem_copy(pData + (size_t) i * ImageSize, m_lThemeIconData[i].m_pData, ImageSize);
-			IGraphics::CTextureHandle Texture = Graphics()->LoadTextureRaw(First.m_Width, First.m_Height, Count, First.m_Format, pData, First.m_Format, 0);
-			mem_free(pData);
-			for(int i = 0; i < Count; i++)
-			{
-				CTheme &Theme = m_lThemes[m_lThemeIconData[i].m_ThemeIndex];
-				Theme.m_IconTexture = Texture;
-				Theme.m_IconLayer = i;
-			}
-			Packed = true;
-		}
-	}
-
-	if(!Packed)
-	{
-		for(int i = 0; i < m_lThemeIconData.size(); i++)
-		{
-			CThemeIconData &Data = m_lThemeIconData[i];
-			CTheme &Theme = m_lThemes[Data.m_ThemeIndex];
-			Theme.m_IconTexture = Graphics()->LoadTextureRaw(Data.m_Width, Data.m_Height, 1, Data.m_Format, Data.m_pData, Data.m_Format, 0);
-			Theme.m_IconLayer = 0;
-		}
+		const CThemeIconData &Data = m_lThemeIconData[i];
+		if(Data.m_ThemeIndex < 0 || Data.m_ThemeIndex >= m_lThemes.size() || Data.m_ImageIndex < 0 || Data.m_ImageIndex >= Placements.size() || !Placements[Data.m_ImageIndex].IsValid())
+			continue;
+		const CTextureArrayPacker::CPlacement &Placement = Placements[Data.m_ImageIndex];
+		CTheme &Theme = m_lThemes[Data.m_ThemeIndex];
+		Theme.m_IconTexture = m_lThemeIconTextures[Placement.m_Array].Texture();
+		Theme.m_IconLayer = Placement.m_Layer;
 	}
 
 	for(int i = 0; i < m_lThemeIconData.size(); i++)

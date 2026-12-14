@@ -18,6 +18,7 @@
 #include <engine/sound.h>
 
 #include <game/client/component.h>
+#include <game/client/texture_array.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_scrollregion.h>
@@ -174,11 +175,13 @@ private:
 	// images
 	struct CMenuImage
 	{
+		CMenuImage() : m_OrgLayer(0), m_GreyLayer(0), m_DataIndex(-1) {}
 		char m_aName[64];
 		IGraphics::CTextureHandle m_OrgTexture;
 		IGraphics::CTextureHandle m_GreyTexture;
 		int m_OrgLayer;
 		int m_GreyLayer;
+		int m_DataIndex;
 	};
 	array<CMenuImage> m_lMenuImages;
 	// decoded pixels are queued so all images can be packed into one array
@@ -189,8 +192,11 @@ private:
 		int m_Format;
 		void *m_pOrgData;
 		void *m_pGreyData;
+		int m_OrgImage;
+		int m_GreyImage;
 	};
 	array<CMenuImageData> m_lMenuImageData;
+	array<CTextureArray> m_lMenuImageTextures;
 
 	static int MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser);
 	void FinalizeMenuImages();
@@ -219,8 +225,10 @@ private:
 		int m_Height;
 		int m_Format;
 		void *m_pData;
+		int m_ImageIndex;
 	};
 	array<CThemeIconData> m_lThemeIconData;
+	array<CTextureArray> m_lThemeIconTextures;
 
 	static int ThemeScan(const char *pName, int IsDir, int DirType, void *pUser);
 	static int ThemeIconScan(const char *pName, int IsDir, int DirType, void *pUser);
